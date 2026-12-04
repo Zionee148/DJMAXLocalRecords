@@ -55,7 +55,7 @@ static class Program
  if(args.Length==6&&args[0]=="--collection-scan-stills"){CollectionScanChecks.Stills(catalog,args[1],args[2],int.Parse(args[3]),int.Parse(args[4]),args[5]);return;}   // 멈춘 실제 화면에서 고른 줄·목록의 끝·위아래 줄의 아티스트를 읽어 본다
  if(args.Length>=6&&args[0]=="--collection-read-check"){CollectionChecks.Read(catalog,args[1],int.Parse(args[2]),int.Parse(args[3]),args[4],args[5],args[6..]);return;}   // 컬렉션 화면을 읽는 코드에 녹화를 넣어 견줄 값과 견준다
  if(args.Length==3&&args[0]=="--collection-apply-measure"){CollectionApplyTests.Measure(catalog,args[1],args[2]);return;}   // 실제로 읽은 값으로 컬렉션 가져오기의 셈·저장·되돌리기를 잰다(합성 프로필)
- if(args.Length==2&&args[0]=="--catalog-update-check"){CatalogUpdateChecks.Run(catalog,args[1]);return;}   // 곡 목록을 바꾼 뒤 늘어난 곡·패턴을 앱이 쓰는지 본다(tools\update_catalog.py 의 다음 차례)
+ if(args.Length is 2 or 3&&args[0]=="--catalog-update-check"){CatalogUpdateChecks.Run(catalog,args[1],args.Length==3?args[2]:null);return;}   // 곡 목록을 바꾼 뒤 늘어난 곡·패턴을 앱이 쓰는지 본다(tools\update_catalog.py 의 다음 차례)
  if(args.Length==2&&args[0]=="--audio-reference-build"){AudioReferenceChecks.Build(args[1]);return;}   // 동명곡 식별용 음향 기준을 만든다(tools\build_audio_references.py 가 부른다)
  if(args.Length==2&&args[0]=="--audio-reference-check"){AudioReferenceChecks.Check(args[1]);return;}
  if(args.Contains("--update-windows-check")){UpdateTests.Previews();return;}   // 자동 업데이트의 창을 그림으로 남긴다

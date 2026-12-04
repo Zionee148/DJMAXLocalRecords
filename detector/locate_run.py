@@ -31,7 +31,7 @@ import cv2
 import numpy as np
 import torch
 
-from .build_dataset import MARGIN_X, MARGIN_Y, VALIDATION, here, letterbox, read_image
+from .build_dataset import MARGIN_X, MARGIN_Y, VALIDATION, fill_below, here, letterbox, read_image
 from .full_frames import area_of, sources
 from .locate import overlap
 from .locate_cache import first_score_time
@@ -97,11 +97,14 @@ POSES = [(angle, center, 0.36) for angle in (-45, -30, -15, 15, 30, 45) for cent
 
 
 def part_of(image, box):
-    """주어진 영역 둘레에 판독기가 학습 때 본 것과 같은 여백을 두고 자른 조각 (BGR)."""
+    """주어진 영역 둘레에 판독기가 학습 때 본 것과 같은 여백을 두고 자른 조각 (BGR).
+
+    그림의 왼쪽·위·오른쪽 밖은 잘라 내고, 아래 밖(그림의 아래 끝은 화면의 맨 아래다)은 마지막 줄을 되풀이해 채운다. 모듈의 Picture.Part 와 같다."""
     x0, y0, x1, y1 = box
+    below = int(round(y1)) + MARGIN_Y
     xa, ya = max(0, int(round(x0)) - MARGIN_X - EXTRA_X), max(0, int(round(y0)) - MARGIN_Y)
-    xb, yb = min(image.shape[1], int(round(x1)) + MARGIN_X + EXTRA_X), min(image.shape[0], int(round(y1)) + MARGIN_Y)
-    return image[ya:yb, xa:xb]
+    xb, yb = min(image.shape[1], int(round(x1)) + MARGIN_X + EXTRA_X), min(image.shape[0], below)
+    return fill_below(image[ya:yb, xa:xb], below - image.shape[0])
 
 
 def posed(part, pose):

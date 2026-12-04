@@ -1,6 +1,6 @@
 {
   "Source": "https://v-archive.net/db/v2/songs.json",
-  "RetrievedAt": "2026-10-19T20:43:36.341Z",
+  "RetrievedAt": "2026-12-03T13:15:46Z",
   "Songs": [
     {
       "Id": "varchive:0",
@@ -3896,49 +3896,8 @@
           "Pattern": "NORMAL"
         },
         {
-          "Button": 5,
-          "Pattern": "HARD"
-        },
-        {
-          "Button": 5,
-          "Pattern": "NORMAL"
-        },
-        {
-          "Button": 6,
-          "Pattern": "HARD"
-        },
-        {
-          "Button": 6,
-          "Pattern": "MAXIMUM"
-        },
-        {
-          "Button": 6,
-          "Pattern": "NORMAL"
-        },
-        {
-          "Button": 8,
-          "Pattern": "HARD"
-        },
-        {
-          "Button": 8,
-          "Pattern": "NORMAL"
-        }
-      ]
-    },
-    {
-      "Id": "varchive:63",
-      "SourceId": 63,
-      "Name": "For the IKARUS",
-      "Artist": "NieN",
-      "Pack": "P2",
-      "Charts": [
-        {
           "Button": 4,
-          "Pattern": "HARD"
-        },
-        {
-          "Button": 4,
-          "Pattern": "NORMAL"
+          "Pattern": "SC"
         },
         {
           "Button": 5,
@@ -3947,6 +3906,14 @@
         {
           "Button": 5,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
         },
         {
           "Button": 6,
@@ -3967,6 +3934,67 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:63",
+      "SourceId": 63,
+      "Name": "For the IKARUS",
+      "Artist": "NieN",
+      "Pack": "P2",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -4165,6 +4193,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -4183,6 +4215,10 @@
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -4596,6 +4632,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
           "Button": 6,
           "Pattern": "HARD"
         },
@@ -4622,6 +4662,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -5251,6 +5295,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -5285,6 +5333,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -5304,6 +5356,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -5330,6 +5386,10 @@
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -6085,6 +6145,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -6103,6 +6167,10 @@
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -6870,6 +6938,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -6896,6 +6968,10 @@
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -6947,6 +7023,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
           "Button": 6,
           "Pattern": "MAXIMUM"
         },
@@ -6965,6 +7045,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -7940,6 +8024,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
           "Button": 6,
           "Pattern": "HARD"
         },
@@ -7950,6 +8038,10 @@
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -8225,6 +8317,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
           "Button": 8,
           "Pattern": "HARD"
         },
@@ -8235,6 +8331,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -8315,6 +8415,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -8337,6 +8441,10 @@
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -8394,6 +8502,10 @@
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -8612,6 +8724,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -8646,6 +8762,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -8929,6 +9049,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
           "Button": 8,
           "Pattern": "HARD"
         },
@@ -9108,6 +9232,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
           "Button": 8,
           "Pattern": "HARD"
         },
@@ -9118,6 +9246,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -19017,6 +19149,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
           "Button": 8,
           "Pattern": "HARD"
         },
@@ -19027,6 +19163,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -19188,6 +19328,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -19200,12 +19344,20 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
           "Button": 6,
           "Pattern": "MAXIMUM"
         },
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -19218,6 +19370,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -19387,6 +19543,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -19397,6 +19557,10 @@
         {
           "Button": 5,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
         },
         {
           "Button": 6,
@@ -19582,6 +19746,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -19608,6 +19776,10 @@
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -19647,12 +19819,20 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
         {
           "Button": 5,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
         },
         {
           "Button": 6,
@@ -19667,12 +19847,20 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
           "Button": 8,
           "Pattern": "HARD"
         },
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -19696,6 +19884,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -19734,6 +19926,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -19769,6 +19965,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
           "Button": 6,
           "Pattern": "HARD"
         },
@@ -19779,6 +19979,10 @@
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -19814,6 +20018,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -19824,6 +20032,10 @@
         {
           "Button": 5,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
         },
         {
           "Button": 6,
@@ -19978,6 +20190,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -19997,12 +20213,20 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
         {
           "Button": 5,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
         },
         {
           "Button": 6,
@@ -20017,12 +20241,20 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
           "Button": 8,
           "Pattern": "HARD"
         },
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -20062,6 +20294,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
           "Button": 6,
           "Pattern": "HARD"
         },
@@ -20088,6 +20324,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -20133,6 +20373,10 @@
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -20184,6 +20428,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
           "Button": 6,
           "Pattern": "HARD"
         },
@@ -20206,6 +20454,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -20227,6 +20479,10 @@
         {
           "Button": 4,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
         },
         {
           "Button": 5,
@@ -20294,6 +20550,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
@@ -20316,6 +20576,10 @@
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -20416,6 +20680,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "MAXIMUM"
         },
@@ -20438,6 +20706,10 @@
         {
           "Button": 6,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
         },
         {
           "Button": 8,
@@ -20493,6 +20765,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
           "Button": 8,
           "Pattern": "HARD"
         },
@@ -20503,6 +20779,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -20688,6 +20968,10 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
           "Button": 8,
           "Pattern": "HARD"
         },
@@ -20698,6 +20982,10 @@
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -51945,7 +52233,7 @@
       "SourceId": 770,
       "Name": "DATAMOSH++",
       "Artist": "RYOQUCHA",
-      "Pack": "CP",
+      "Pack": "RV",
       "Charts": [
         {
           "Button": 4,
@@ -57421,6 +57709,79 @@
       "Name": "헨돈마이어 ~ned Remix~",
       "Artist": "ned",
       "Pack": "DNF",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:846",
+      "SourceId": 846,
+      "Name": "Code:Limette",
+      "Artist": "Reku Mochizuki",
+      "Pack": "CP",
       "Charts": [
         {
           "Button": 4,

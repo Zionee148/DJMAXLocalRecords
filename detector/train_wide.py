@@ -12,7 +12,18 @@
     기준 영역으로는 읽는 정상 프레임 108장을 못 읽었다: So Happy 는 넓적한 숫자를 두 번 읽고(35087 → 335087), AURORA·MAID·GROOVE COASTER 는
     붙어 있는 1 을 하나 빠뜨렸다(411152 → 41152). 가려진 프레임이 아니었다.
 
-실행: .venv\\Scripts\\python.exe -m detector.train_wide <새 이름> <이전 실행> [걸음 수=8000] [전체 프레임 자료 폴더=full_train-v5] [사례당 겹친 그림 수=0] [초기 학습 라벨 반복 수=0] [학습률=0.001] [위치 탐색 실행=없음]
+  - 아홉째 인자(data 아래의 폴더, 예: new_gear_train)를 주면 새 기어의 녹화에서 만든 자료(new_gear_train)도 넣는다. 그 가운데 직접 읽은 라벨(kinds 9)은
+    초기 학습 라벨처럼 여섯째 인자만큼 되풀이해 넣는다. 새 기어도 LEFT·CENTER 만 쓴다.
+  - 열째 인자(0 이 아닌 정수)를 주면 학습 직전에 난수를 그 값으로 다시 맞춘다. 자료는 그대로이고 묶음을 뽑는 차례(와 흔들기)만 달라진다.
+    0 이나 주지 않으면 전과 같다.
+  - 열한째 인자(data 아래의 npz 이름, 쉼표로 여럿. 예: seed_after_v17)를 주면 가장 좋은 판 뒤에 더한 직접 읽은 라벨(build_seed_full 의 둘째·셋째 인자로 만든 것)도
+    초기 학습 라벨처럼 여섯째 인자만큼 되풀이해 넣는다. 후보가 새로 못 읽게 된 LEFT·CENTER 의 정상 프레임을 직접 읽어 더하는 데 쓴다. RIGHT 사례가 있으면 멈춘다.
+  - 열두째 인자(다시 읽기 여백. 가로x세로를 쉼표로 여럿, 예: 4x2,8x4,0x0)를 주면 찾은 자리의 0.5초 프레임마다 그 여백 가운데 하나를 골라 한 장씩 더 자른다 (located).
+    모듈은 첫 읽기(여백 14·8)가 또렷하지 않으면 여백 4·2, 8·4, 0·0 으로 다시 읽는다(ScoreTracker.ReadOnce). 그 여백의 조각도 학습에 넣어 보려는 것이다.
+    한 번 써 본 후보는 나아지지 않았다(다시 읽기로 읽던 프레임의 흔들림이 줄지 않았고 다른 곳이 나빠졌다). 기본으로는 쓰지 않는다.
+    주지 않으면 만들어지는 자료가 전과 같다(흔들기의 난수 차례도 그대로).
+
+실행: .venv\\Scripts\\python.exe -m detector.train_wide <새 이름> <이전 실행> [걸음 수=8000] [전체 프레임 자료 폴더=full_train-v5] [사례당 겹친 그림 수=0] [초기 학습 라벨 반복 수=0] [학습률=0.001] [위치 탐색 실행=없음] [새 기어 자료 폴더=없음] [묶음 차례의 씨앗=0] [더 넣을 직접 읽은 라벨=없음] [다시 읽기 여백=없음]
 출력: data\\runs\\<새 이름>\\model.pt, round1.json, predictions.npz
 """
 import ctypes
@@ -23,7 +34,7 @@ import time
 import numpy as np
 import torch
 
-from .build_dataset import MARGIN_X, MARGIN_Y, letterbox
+from .build_dataset import MARGIN_X, MARGIN_Y, fill_below, letterbox
 from .model import HEIGHT, WIDTH
 from .selftrain import (DATA_NAME, EMPTY, ROOT, TRAIN_POS, borrowed_predictions, evaluate, load, load_model, make_labels, predict,
                         save_predictions, seed_labels, summary, train)
@@ -36,7 +47,10 @@ POLISH_STEPS = 0        # 다듬기 단계는 끈다. 800걸음으로 해 본 v9
 
 
 def variants(d, half: dict, rng) -> tuple[list, list]:
-    """라벨이 붙은 0.5초 프레임마다 넓이를 달리해 다시 자른 조각들과 그 라벨."""
+    """라벨이 붙은 0.5초 프레임마다 넓이를 달리해 다시 자른 조각들과 그 라벨.
+
+    넓은 조각의 아래가 모자라는 것은 그 조각이 화면의 맨 아래에서 잘렸을 때뿐이다(build_wide 의 WIDE_Y 20 > MARGIN_Y 8 + 흔드는 폭 10).
+    그때는 모듈처럼 마지막 줄로 채운다(fill_below)."""
     images, labels = [], []
     first = {}
     for k in range(len(d.cases)):
@@ -58,24 +72,30 @@ def variants(d, half: dict, rng) -> tuple[list, list]:
                 right = 0 if rng.random() < 0.3 else int(rng.integers(0, EXTRA_MAX + 1))
                 up, down = int(rng.integers(-3, 11)), int(rng.integers(-3, 11))
                 xa, xb = max(0, x0 - MARGIN_X - left), min(w, x1 + MARGIN_X + right)
-                ya, yb = max(0, y0 - MARGIN_Y - up), min(h, y1 + MARGIN_Y + down)
-                images.append(letterbox(picture[ya:yb, xa:xb])[0]); labels.append(half[i])
+                below = y1 + MARGIN_Y + down
+                ya, yb = max(0, y0 - MARGIN_Y - up), min(h, below)
+                images.append(letterbox(fill_below(picture[ya:yb, xa:xb], below - h))[0]); labels.append(half[i])
     return images, labels
 
 
 LOCATED_VARIANTS = 2
 LOCATED_SHAKE = 3       # 찾은 자리의 네 변을 이만큼(화소)까지 흔든다. 영역은 탐지 모델의 검출 영역에 따라 조금씩 달라진다
+RETRY_SHAKE = 2         # 다시 읽기 여백으로 자른 조각을 흔드는 폭. 여백보다 크게는 흔들지 않는다(여백 0·0 은 흔들지 않는다: 숫자를 깎지 않게)
 
 
-def located(d, half: dict, rng, run: str, shake: int = LOCATED_SHAKE, copies: int = LOCATED_VARIANTS) -> tuple[list, list, list]:
+def located(d, half: dict, rng, run: str, shake: int = LOCATED_SHAKE, copies: int = LOCATED_VARIANTS, retry: tuple = ()) -> tuple[list, list, list]:
     """라벨이 붙은 0.5초 프레임을, 위치 탐색이 그 시각에 쓰던 영역으로 다시 자른 조각들과 그 라벨 (LEFT·CENTER 만. RIGHT 의 영역 내역은 읽지 않는다).
 
     고정 전의 프레임은 만들지 않는다(그때는 영역이 없다). 기울여 읽는 사례(CYTUS)와, 넓은 조각 밖으로 나가는 영역도 건너뛴다.
+    다만 넓은 조각의 아래 끝이 화면의 맨 아래(1080)일 때 아래로 나가는 것은 건너뛰지 않고 모듈처럼 마지막 줄로 채운다(fill_below.
+    2026-12-03 전에는 이것도 건너뛰어, 숫자 줄이 화면 맨 아래에 닿는 기어는 이 조각이 없거나 적었다).
     영역은 넓어지기만 하므로, 그 시각의 영역은 그때의 숫자를 다 담고 있다 — 라벨은 그대로 쓸 수 있다.
+    retry(다시 읽기 여백들)를 주면 프레임마다 그 가운데 하나를 골라 한 장씩 더 자른다. 그 난수는 따로 둔다(여백 14·8 의 조각은 retry 를 주든 안 주든 같다).
     """
     from .full_frames import area_of
     from .locate_video import load_steps
     images, labels, where = [], [], []
+    other = np.random.default_rng(1)
     first = {k: int(np.where(d.case_of == k)[0][0]) for k in range(len(d.cases))}
     by_case: dict[int, list[int]] = {}
     for i in half:
@@ -97,13 +117,18 @@ def located(d, half: dict, rng, run: str, shake: int = LOCATED_SHAKE, copies: in
             if at < lock_at or half[i] == EMPTY:
                 continue
             area = next(a for t, a in reversed(steps) if t <= at)
-            for _ in range(copies):
-                move = rng.integers(-shake, shake + 1, 4) if shake else np.zeros(4, int)
-                xa, ya = int(round(area[0])) - MARGIN_X - dx + int(move[0]), int(round(area[1])) - MARGIN_Y - dy + int(move[1])
-                xb, yb = int(round(area[2])) + MARGIN_X - dx + int(move[2]), int(round(area[3])) + MARGIN_Y - dy + int(move[3])
-                if xa < 0 or ya < 0 or xb > w or yb > h or xb - xa < 16 or yb - ya < 16:
+            cuts = [(MARGIN_X, MARGIN_Y, rng.integers(-shake, shake + 1, 4) if shake else np.zeros(4, int)) for _ in range(copies)]
+            if retry:
+                mx, my = retry[int(other.integers(len(retry)))]
+                near = min(RETRY_SHAKE, mx, my)
+                cuts.append((mx, my, other.integers(-near, near + 1, 4) if near else np.zeros(4, int)))
+            for mx, my, move in cuts:
+                xa, ya = int(round(area[0])) - mx - dx + int(move[0]), int(round(area[1])) - my - dy + int(move[1])
+                xb, yb = int(round(area[2])) + mx - dx + int(move[2]), int(round(area[3])) + my - dy + int(move[3])
+                lack = max(0, yb - h) if dy + h >= 1080 else 0          # 화면 맨 아래 밖으로 나간 줄 수 (넓은 조각이 화면 끝에서 잘린 사례만)
+                if xa < 0 or ya < 0 or xb > w or yb - lack > h or xb - xa < 16 or yb - ya < 16 or ya >= h:
                     continue
-                images.append(letterbox(wide[i - first[k]][ya:yb, xa:xb])[0]); labels.append(half[i]); where.append(i)
+                images.append(letterbox(fill_below(wide[i - first[k]][ya:yb - lack, xa:xb], lack))[0]); labels.append(half[i]); where.append(i)
     return images, labels, where
 
 
@@ -152,6 +177,10 @@ def main():
     seed_copies = int(sys.argv[6]) if len(sys.argv) > 6 else 0       # 전체 프레임에서 직접 판독한 초기 학습 라벨(build_seed_full)을 몇 번씩 넣을지 (0 = 안 넣음)
     rate = float(sys.argv[7]) if len(sys.argv) > 7 else 1e-3          # 학습률의 꼭짓점. 이미 좋은 모델을 조금만 고칠 때는 낮춘다
     located_run = sys.argv[8] if len(sys.argv) > 8 else ""            # 위치 탐색으로 읽은 실행. 주면 그 영역으로 자른 조각도 넣는다
+    new_gear_folder = sys.argv[9] if len(sys.argv) > 9 else ""        # 새 기어의 녹화에서 만든 자료(new_gear_train)의 폴더 (data 아래)
+    order_seed = int(sys.argv[10]) if len(sys.argv) > 10 else 0       # 0 이 아니면 학습 직전에 난수를 다시 맞춘다 (묶음의 차례만 바꾼 후보)
+    extra_seeds = [s for s in sys.argv[11].split(",") if s] if len(sys.argv) > 11 else []   # 더 넣을 직접 읽은 라벨의 npz 이름 (data 아래)
+    retry_margins = tuple(tuple(int(v) for v in m.split("x")) for m in sys.argv[12].split(",") if m) if len(sys.argv) > 12 else ()   # 모듈의 다시 읽기 여백
     try:
         ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
     except Exception:
@@ -168,9 +197,9 @@ def main():
     half_index = sorted(half)
     wide_images, wide_labels = variants(d, half, rng)
     if located_run:
-        found_images, found_labels, _ = located(d, half, rng, located_run)
+        found_images, found_labels, _ = located(d, half, rng, located_run, retry=retry_margins)
         wide_images += found_images; wide_labels += found_labels
-        print(f"찾은 자리로 자른 조각 {len(found_images)}장 ({located_run})", flush=True)
+        print(f"찾은 자리로 자른 조각 {len(found_images)}장 ({located_run}{', 다시 읽기 여백 ' + '·'.join(f'{x}x{y}' for x, y in retry_margins) + ' 가운데 하나씩 더함' if retry_margins else ''})", flush=True)
 
     files = sorted((ROOT / "data" / full_folder).glob("*.npz"))
     counts = [len(np.load(f)["labels"]) for f in files]
@@ -189,12 +218,34 @@ def main():
         for _ in range(seed_copies):
             wide_images += list(z["images"]); wide_labels += [int(v) for v in z["labels"]]
         print(f"찾은 자리로 자른 초기 학습 라벨 {len(z['labels'])}장 x {seed_copies}번", flush=True)
+    for extra in extra_seeds:
+        # 가장 좋은 판 뒤에 더한 직접 읽은 라벨. 초기 학습 라벨과 같은 모양(build_seed_full)이고 같은 횟수로 넣는다.
+        z = np.load(ROOT / "data" / f"{extra}.npz")
+        if any("-right" in str(c) for c in z["cases"]):
+            raise RuntimeError(f"{extra}.npz: RIGHT 녹화는 학습에 쓰지 않는다")
+        for _ in range(seed_copies):
+            wide_images += list(z["images"]); wide_labels += [int(v) for v in z["labels"]]
+        print(f"더한 직접 읽은 라벨 {len(z['labels'])}장 x {seed_copies}번 ({extra})", flush=True)
+    if new_gear_folder:
+        # 새 기어의 자료는 한 번씩, 그 가운데 직접 읽은 라벨(kinds 9)만 초기 학습 라벨처럼 여러 번 넣는다.
+        plain = direct = 0
+        for f in sorted((ROOT / "data" / new_gear_folder).glob("*.npz")):
+            if "-right" in f.stem:
+                raise RuntimeError(f"{f.name}: RIGHT 녹화는 학습에 쓰지 않는다")
+            z = np.load(f)
+            pictures, numbers, read = z["images"], z["labels"], z["kinds"] == 9
+            wide_images += list(pictures[~read]); wide_labels += [int(v) for v in numbers[~read]]
+            for _ in range(seed_copies):
+                wide_images += list(pictures[read]); wide_labels += [int(v) for v in numbers[read]]
+            plain += int((~read).sum()); direct += int(read.sum())
+        print(f"새 기어 자료 {plain}장 + 직접 읽은 라벨 {direct}장 x {seed_copies}번 ({new_gear_folder})", flush=True)
     total = len(half_index) + len(wide_images) + sum(counts)
     images = np.empty((total, HEIGHT, WIDTH, 3), np.uint8)
     images[:len(half_index)] = d.images[half_index]
     labels = {k: half[i] for k, i in enumerate(half_index)}
     at = len(half_index)
-    images[at:at + len(wide_images)] = np.stack(wide_images)
+    for j in range(len(wide_images)):                                 # 한 장씩 옮기고 놓아 준다(np.stack 은 같은 크기의 임시 배열을 하나 더 만든다)
+        images[at + j] = wide_images[j]; wide_images[j] = None
     labels.update({at + j: int(v) for j, v in enumerate(wide_labels)})
     at += len(wide_images)
     for f in files:
@@ -208,6 +259,9 @@ def main():
 
     model, _ = load_model(previous)
     started = time.time()
+    if order_seed:
+        torch.manual_seed(order_seed); np.random.seed(order_seed)
+        print(f"묶음 차례의 씨앗 {order_seed}", flush=True)
     loss = train(model, images, labels, steps, rate)
     print(f"학습 끝: 손실 {loss:.3f}, {time.time() - started:.0f}초", flush=True)
 

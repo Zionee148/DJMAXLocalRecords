@@ -30,7 +30,7 @@ import time
 import numpy as np
 import torch
 
-from .build_dataset import MARGIN_X, MARGIN_Y, VALIDATION, letterbox
+from .build_dataset import MARGIN_X, MARGIN_Y, VALIDATION, fill_below, letterbox
 from .full_frames import sources
 from .locate_cache import first_score_time
 from .locate_model import RowFinder
@@ -94,13 +94,15 @@ def read_all_frames(src: dict, steps: list, lock_at: float, pose, reader, log, s
                 xa, ya = max(0, int(round(area[0])) - MARGIN_X - x0), max(0, int(round(area[1])) - MARGIN_Y - y0)
                 xb, yb = min(w, int(round(area[2])) + MARGIN_X - x0), min(h, int(round(area[3])) + MARGIN_Y - y0)
                 frame = np.frombuffer(raw, np.uint8).reshape(h, w, 3)[ya:yb, xa:xb, ::-1]
+                frame = fill_below(frame, int(round(area[3])) + MARGIN_Y - 1080)       # 화면 맨 아래 밖은 마지막 줄로 채운다(모듈의 Picture.Part)
                 image, std = letterbox(posed(np.ascontiguousarray(frame), pose))
                 contrast[n] = std; batch.append(image); slots.append(n)
                 if second is not None:
                     mx, my = RETRY_MARGIN
                     xa, ya = max(0, int(round(area[0])) - mx - x0), max(0, int(round(area[1])) - my - y0)
                     xb, yb = min(w, int(round(area[2])) + mx - x0), min(h, int(round(area[3])) + my - y0)
-                    tight.append(letterbox(posed(np.ascontiguousarray(np.frombuffer(raw, np.uint8).reshape(h, w, 3)[ya:yb, xa:xb, ::-1]), pose))[0])
+                    narrow = fill_below(np.frombuffer(raw, np.uint8).reshape(h, w, 3)[ya:yb, xa:xb, ::-1], int(round(area[3])) + my - 1080)
+                    tight.append(letterbox(posed(np.ascontiguousarray(narrow), pose))[0])
                 if len(batch) == 512:
                     flush()
             n += 1

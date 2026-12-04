@@ -15,6 +15,8 @@
 출력: data\\replay\\<결과 이름>\\<사례>.json, summary.tsv
 이번 실행이 만든 결과만 읽는다(분기 시험은 돌릴 때마다 그 각본의 지난 결과를 먼저 지운다). 시간 초과, 비정상 종료,
 결과 파일이 없는 것은 사유를 적어 실패(사례는 error)로 남기고, 그런 것이나 통과하지 못한 각본이 있으면 종료 코드 1로 끝난다.
+녹화 파일이 없는 사례가 있으면 돌리기 전에 멈춘다(종료 코드 1). 녹화에서 화면이 한 장도 들어오지 않은 사례도 실패(error)로 남긴다.
+앞선 실행이 남긴 결과 파일에 화면 0장이 "못 냄"으로 적혀 있어도 요약은 그것을 error 로 센다(종료 코드 1).
 먼저: dotnet build app\\DJMAXLadderRecords.csproj -c Debug
 """
 import csv
@@ -25,6 +27,7 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from . import inputs
 from .selftrain import ROOT
@@ -66,13 +69,20 @@ def event(d: dict, kind: str, last: bool = False):
     return (found[-1] if last else found[0]) if found else None
 
 
+NO_FRAMES = "녹화에서 화면이 한 장도 들어오지 않음(입력 오류)"
+
+
 def summarize(out):
     rows = []
     for path in inputs(out, "*.json", "사례별 결과"):
         d = json.loads(path.read_text(encoding="utf-8"))
         locked, answer, frames = event(d, "locked"), event(d, "answer", last=True), event(d, "frames", last=True)
+        verdict, notes = d.get("verdict", "error"), d.get("notes", [])
+        if d.get("replayFrames") == 0 and verdict != "error":
+            # 화면이 한 장도 들어오지 않았는데 파일에는 "못 냄" 등으로 남은 결과(0장을 입력 오류로 적기 전의 실행이 만든 파일). 다시 집계할 때도 인식의 결과로 세지 않는다
+            verdict, notes = "error", [f"{NO_FRAMES} (결과 파일에는 {verdict})", *notes]
         rows.append({
-            "사례": d.get("case", path.stem), "위치": d.get("position", ""), "각본": d.get("script", ""), "결과": d.get("verdict", "error"),
+            "사례": d.get("case", path.stem), "위치": d.get("position", ""), "각본": d.get("script", ""), "결과": verdict,
             "기대 점수": d.get("expected", ""), "등록 후보": d.get("candidate", ""), "실패 문구": d.get("failure", ""),
             "키부터 후보까지(초, 앱에서)": d.get("answerSeconds", ""), "모듈의 답까지(ms)": answer.get("elapsedMs", "") if answer else "",
             "모듈 사유": answer.get("reason", "") if answer else "", "자리 고정(초, 판을 연 때부터)": round(locked["sincePlayMs"] / 1000, 1) if locked else "",
@@ -82,7 +92,7 @@ def summarize(out):
             "새 판으로 본 횟수": sum(e.get("kind") == "restart" for e in d.get("diagnostics", [])),
             "초당 캡처": round(d["captures"] / d["replaySeconds"], 2) if d.get("replaySeconds") else "",
             "곡을 앱이 확정": d.get("songLockedByApp", ""), "저장 확인": d.get("saved", d.get("unchanged", "")), "끝": d.get("finish", ""),
-            "메모": " / ".join(d.get("notes", [])),
+            "메모": " / ".join(notes),
         })
     if not rows:
         return rows
@@ -170,11 +180,15 @@ def main():
             keys += [line.split("#")[0].strip() for line in open(args[k + 1], encoding="utf-8") if line.split("#")[0].strip()]; k += 2
         else: keys.append(args[k]); k += 1
     out = ROOT / "data" / "replay" / name
-    out.mkdir(parents=True, exist_ok=True)
     table = [r for r in csv.reader(open(cases, encoding="utf-8"), delimiter="\t")]
     todo = [r for r in table if (not keys or any(key in r[0] for key in keys)) and not (out / f"{r[0]}.json").exists()]
     if not (BUILD / "DJMAXLocalRecords.exe").exists():
         raise SystemExit(f"Debug 빌드가 없다: {BUILD}")
+    # 녹화가 없으면 시험 프로그램은 화면을 한 장도 받지 못한 채 "못 냄"으로 끝난다. 사례의 결과가 아니라 입력이 잘못된 것이므로 돌리기 전에 멈춘다
+    missing = sorted({r[2] for r in todo if not Path(r[2]).is_file()})
+    if missing:
+        raise SystemExit("녹화 파일이 없다(사례 표의 셋째 칸):\n" + "\n".join(f"  {p}" for p in missing))
+    out.mkdir(parents=True, exist_ok=True)
     work = ROOT / "data" / "replay" / "_work"
     free = queue.Queue()
     for i in range(min(workers, max(1, len(todo)))):
@@ -194,6 +208,9 @@ def main():
             # 결과가 이미 있는 사례는 위에서 걸렀으므로 여기서 읽히는 것은 이번 실행이 만든 것뿐이다
             d, trouble = launch([str(folder / "DJMAXLocalRecords.exe"), "--score-replay-check", str(cases), row[0], str(target), str(PORT + i), script],
                                 folder, length + 120, target)
+            if not trouble and d.get("replayFrames") == 0:
+                # 녹화는 있는데 화면이 한 장도 들어오지 않았다(읽지 못하는 파일, 녹화 밖의 구간). 이때의 "못 냄"은 인식의 결과가 아니다
+                trouble = NO_FRAMES
             if trouble:
                 # 끝까지 돌지 못한 것은 결과 파일에 무엇이 적혀 있든 오류로 남긴다(요약과 다음 실행이 이 파일을 읽는다)
                 was = f" (결과 파일에는 {d['verdict']})" if d.get("verdict") else ""
@@ -214,7 +231,7 @@ def main():
     print(f"사례 {len(rows)}개 (앱 경로, 실제 시간, 각본 {script}, 함께 {workers}개): 맞음 {count['right']}, 틀림 {count['wrong']}, 못 냄 {count['none']}, 오류 {count['error']} | "
           f"새 판으로 잘못 본 횟수 {sum(r['새 판으로 본 횟수'] for r in rows)} | 이번에 돌린 것 {len(todo)}개, {time.time() - started:.0f}초 → {out / 'summary.tsv'}")
     if count["error"]:
-        # 끝까지 돌지 못한 사례(시간 초과·비정상 종료·결과 없음)가 남아 있으면 성공으로 끝내지 않는다
+        # 끝까지 돌지 못한 사례(시간 초과·비정상 종료·결과 없음·화면이 들어오지 않음)가 남아 있으면 성공으로 끝내지 않는다
         raise SystemExit(1)
 
 

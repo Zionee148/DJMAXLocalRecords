@@ -4,7 +4,7 @@ DJMAX RESPECT V 게임에서 따로 관리하지 않는 **하드·맥스판정�
 
 게임 화면에서 SCORE를 읽고, 확인한 점수를 내 PC에 저장합니다. OBS를 연결하면 플레이 중에 현재 RATE와 같은 패턴·판정의 개인 최고 기록을 비교할 수 있습니다. 기록 저장과 조회는 OBS 없이도 가능합니다.
 
-**[다운로드](https://github.com/Zionee148/DJMAXLocalRecords/releases) · [사용 방법](guide/usage.md) · [v1.2.0 패치노트](guide/release-notes/v1.2.0.md) · [오류 제보](https://github.com/Zionee148/DJMAXLocalRecords/issues)**
+**[다운로드](https://github.com/Zionee148/DJMAXLocalRecords/releases) · [사용 방법](guide/usage.md) · [v1.2.1 패치노트](guide/release-notes/v1.2.1.md) · [오류 제보](https://github.com/Zionee148/DJMAXLocalRecords/issues)**
 
 <p align="center">
   <img src="guide/images/01-main.png" alt="메인 창의 감지 설정과 곡 정보" width="720"><br>

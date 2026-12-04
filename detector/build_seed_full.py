@@ -6,8 +6,11 @@
 
 라벨을 붙인 프레임의 바로 앞뒤 두 장도, 그림이 거의 똑같으면(같은 값이 떠 있는 동안이면) 같은 라벨로 함께 쓴다.
 
-실행: .venv\\Scripts\\python.exe -m detector.build_seed_full <판독 실행 이름(앞뒤 값을 얻을 것)>
-출력: data\\seed_full.npz (images, labels, cases, frames)
+둘째·셋째 인자를 주면 다른 묶음의 라벨을 따로 만든다(예: v17 뒤에 더한 claude-read-after-v17-*.csv → data\\seed_after_v17.npz).
+옛 초기 학습 라벨(seed_full.npz)은 건드리지 않는다. RIGHT 사례가 섞여 있으면 멈춘다.
+
+실행: .venv\\Scripts\\python.exe -m detector.build_seed_full <판독 실행 이름(앞뒤 값을 얻을 것)> [라벨 파일의 이름 꼴=claude-read-full-*.csv] [출력 이름=seed_full]
+출력: data\\<출력 이름>.npz (images, labels, cases, frames)
 """
 import csv
 import sys
@@ -26,13 +29,17 @@ SAME = 3.0        # 이웃 프레임과의 밝기 차이(평균)가 이보다 �
 
 def main():
     run = sys.argv[1]
+    pattern = sys.argv[2] if len(sys.argv) > 2 else "claude-read-full-*.csv"
+    out = sys.argv[3] if len(sys.argv) > 3 else "seed_full"
     wanted: dict[str, dict[int, int]] = {}
-    for path in sorted((ROOT / "truth" / "seed-labels-full").glob("claude-read-full-*.csv")):
+    for path in sorted((ROOT / "truth" / "seed-labels-full").glob(pattern)):
         with open(path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 wanted.setdefault(r["case"], {})[int(r["frame"]) - 1] = int(r["value"])
     if not wanted:
-        raise SystemExit(f"초기 학습 라벨이 없다: {ROOT / 'truth' / 'seed-labels-full'}\\claude-read-full-*.csv\n직접 읽은 라벨은 저장소에 들어 있지 않다.")
+        raise SystemExit(f"초기 학습 라벨이 없다: {ROOT / 'truth' / 'seed-labels-full'}\\{pattern}\n직접 읽은 라벨은 저장소에 들어 있지 않다.")
+    if any("-right" in c for c in wanted):
+        raise SystemExit("RIGHT 녹화는 학습에 쓰지 않는다: " + ", ".join(sorted(c for c in wanted if "-right" in c)))
     table = sources()
     images, labels, cases, frames = [], [], [], []
     passed = dropped = extra = 0
@@ -68,9 +75,9 @@ def main():
                         continue
                     extra += 1
                 images.append(letterbox(parts[j])[0]); labels.append(v); cases.append(case_id); frames.append(j + 1)
-    np.savez_compressed(ROOT / "data" / "seed_full.npz", images=np.stack(images), labels=np.array(labels, np.int32),
+    np.savez_compressed(ROOT / "data" / f"{out}.npz", images=np.stack(images), labels=np.array(labels, np.int32),
                         cases=np.array(cases), frames=np.array(frames, np.int32))
-    print(f"읽은 라벨 {passed + dropped}장: 규칙 통과 {passed}, 탈락 {dropped}. 그림이 같은 이웃 프레임 {extra}장을 더해 학습 자료 {len(images)}장")
+    print(f"읽은 라벨 {passed + dropped}장: 규칙 통과 {passed}, 탈락 {dropped}. 그림이 같은 이웃 프레임 {extra}장을 더해 학습 자료 {len(images)}장 → data\\{out}.npz")
 
 
 if __name__ == "__main__":

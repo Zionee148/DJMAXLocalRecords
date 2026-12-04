@@ -1,0 +1,14 @@
+[
+  {
+    "SourceId": 132,
+    "Name": "Luv Flow",
+    "Charts": [
+      {"Button": 4, "Pattern": "SC"},
+      {"Button": 5, "Pattern": "SC"},
+      {"Button": 6, "Pattern": "SC"},
+      {"Button": 8, "Pattern": "SC"}
+    ],
+    "Since": "2026-12-03",
+    "Why": "시즌 21 업데이트(2026-12-03)에서 게임에 들어오지 않았다(공식 디스코드 공지: 정상적으로 실행되지 않아 그날 업데이트에서 뺌). V-ARCHIVE 에는 있다. 곡 목록에 넣으면 컬렉션 가져오기가 이 곡에서 멈춘다(2026-12-03 의 게임에서 확인)."
+  }
+]

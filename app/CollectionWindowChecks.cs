@@ -180,7 +180,7 @@ static class CollectionWindowChecks
    // 시작 키를 누른 채 멈춰도 허용 수를 적는다
    main.CollectionForTest=w=>{w.FinishToFront=false;w.WorldForTest=()=>new CollectionScanChecks.FakeGame(part,data,20);w.KeysHeldForTest=()=>true;w.Shown+=(_,_)=>w.BeginInvoke(()=>{w.Start();WaitScans(3);w.Close();});};
    main.OpenCollectionForTest();var held=WaitScans(3);
-   Check(held.Count==3&&held[2].Contains("\"end\":\"KeysHeld\"")&&held[2].Contains("\"allowed\":24"),$"시작 키를 누른 채 멈춰도 진단 기록의 허용 수가 24 다 [{(held.Count>2?held[2]:"없음")}]");
+   Check(held.Count==3&&held[2].Contains("\"end\":\"KeysHeld\"")&&held[2].Contains($"\"allowed\":{CollectionScan.Allowed(catalog)}"),$"시작 키를 누른 채 멈춰도 진단 기록의 허용 수가 곡 목록에서 셈한 {CollectionScan.Allowed(catalog)} 이다 [{(held.Count>2?held[2]:"없음")}]");
    main.CollectionForTest=null;main.Close();
   }
   // 단축키 설정 창의 '컬렉션 가져오기' 구역(읽기 전용)
@@ -219,7 +219,7 @@ static class CollectionWindowChecks
   Check(stage==CollectionWindow.Stage.Ready&&shown.Contains("다른 창으로 전환되어")&&g(game),$"창을 바꾸면 시작 대기로 돌아가 까닭을 보인다 [{Short(shown)}]");
   static bool g(CollectionScanChecks.FakeGame x)=>x.KeysWhileInactive==0&&!x.AnyHeld;
   (stage,result,shown,game,_)=Run(part,0,x=>{for(int i=3;i<part.Count;i++){int cell=Enumerable.Range(0,16).FirstOrDefault(c=>part[i].Cell(c).Length>1,-1);if(cell>=0)x.Cover[i]=(cell,0);}});
-  Check(stage==CollectionWindow.Stage.TooMany&&shown.Contains("확인 필요 25건(24건까지만 넘어가며 읽습니다)")&&shown.Contains("곡 확인 0건 · 점수 확인 25건"),$"확인할 것이 허용 수를 넘으면 그 건수를 보인다 [{Short(shown)}]");
+  Check(stage==CollectionWindow.Stage.TooMany&&shown.Contains($"확인 필요 {CollectionScan.Allowed(catalog)+1}건({CollectionScan.Allowed(catalog)}건까지만 넘어가며 읽습니다)")&&shown.Contains($"곡 확인 0건 · 점수 확인 {CollectionScan.Allowed(catalog)+1}건"),$"확인할 것이 허용 수를 넘으면 그 건수를 보인다 [{Short(shown)}]");
   (stage,result,shown,game,_)=Run(part,5,x=>x.NoHeader=true);
   Check(stage==CollectionWindow.Stage.Ready&&shown.Contains("MUSIC DATA 화면을 찾지 못해")&&!shown.Contains("해상도")&&game.Downs+game.Ups==0,$"MUSIC DATA 화면이 아니면 키를 보내지 않고 시작 대기에 까닭을 보인다 [{Short(shown)}]");
   string large=CollectionWindow.WrongScreen(new Size(2560,1440));   // 가짜 게임은 화면을 줄이지 않는다: 글만 본다
@@ -246,7 +246,7 @@ static class CollectionWindowChecks
   }
   int other=Enumerable.Range(0,part.Count).First(i=>Enumerable.Range(0,16).Any(c=>(part[i].Cell(c)=="")!=(part[12].Cell(c)=="")));
   (stage,result,shown,game,_)=Run(part,0,x=>x.TableOf[12]=other);
-  Check(stage==CollectionWindow.Stage.Stopped&&shown.Contains("프로그램의 곡 목록에 없는 패턴이 있습니다.")&&shown.Contains(data.TitleOf(part[12].Song))&&shown.Contains("업데이트 확인"),$"앱에 없는 패턴이면 그 곡과 업데이트 확인을 보인다 [{Short(shown)}]");
+  Check(stage==CollectionWindow.Stage.Stopped&&shown.Contains("게임에 표시된 패턴과 프로그램의 곡 목록이 일치하지 않습니다.")&&shown.Contains(data.TitleOf(part[12].Song))&&shown.Contains("업데이트 확인"),$"패턴이 곡 목록과 다르면 그 곡과 업데이트 확인을 보인다 [{Short(shown)}]");
   // ── 전곡 읽기 완료: 가짜 게임으로 끝까지 읽은 뒤 완료 화면, 고르고 적용, 재확인, 저장 실패, 변경 0건, 취소 ──
   {
    string dir=Path.Combine(Path.GetTempPath(),"djmax-done-"+Guid.NewGuid().ToString("N"));

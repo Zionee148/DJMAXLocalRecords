@@ -62,6 +62,18 @@ HEIGHT, WIDTH = 64, 256
 MARGIN_X, MARGIN_Y = 14, 8
 
 
+def fill_below(part, lack: int):
+    """조각의 아래에 모자라는 줄(화면 맨 아래 밖으로 나간 만큼)을 조각의 마지막 줄을 되풀이해 채운다.
+
+    모듈의 Picture.Part 와 같은 규칙이다. 숫자 줄이 화면 맨 아래에 닿는 기어는
+    잘라 낸 채로 두면 아래 여백이 없는 조각이 된다. 판독기에 넣을 조각을 만드는 곳은 모두 이것을 쓴다: 위치 찾기(locate_run.part_of),
+    전체 프레임 읽기(locate_full, full_frames.stream), 학습 자료(cut, build_seed_located, train_wide 의 variants·located).
+    2026-12-03 전에 만들어 둔 자료(data 아래의 0.5초 자료·전체 프레임 자료·초기 학습 라벨·기준 영역으로 읽은 실행)는 잘라 낸 채로 만든 것이다."""
+    if lack <= 0 or part.shape[0] == 0 or part.shape[1] == 0:
+        return part
+    return np.concatenate([part, np.repeat(part[-1:], lack, axis=0)])
+
+
 def low_priority():
     try:
         ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
@@ -80,12 +92,14 @@ ORIENTED = {"3-08": (29.0, 0.40, 0.56)}
 
 
 def cut(image, area, gear: str = ""):
-    """원본 화면에서 점수 영역을 원본 크기 그대로 잘라 낸다 (기울어진 기어는 바로 세워서)."""
+    """원본 화면에서 점수 영역을 원본 크기 그대로 잘라 낸다 (기울어진 기어는 바로 세워서).
+
+    화면(전체 화면이든 아래쪽 띠든 아래 끝은 화면의 맨 아래다)의 아래 밖으로 나가는 줄은 마지막 줄로 채운다(fill_below)."""
     offset = 740 if image.shape[0] == 340 else 0
     left, top, right, bottom = area
     x0 = max(0, left - MARGIN_X); x1 = min(image.shape[1], right + MARGIN_X)
     y0 = max(0, top - MARGIN_Y - offset); y1 = min(image.shape[0], bottom + MARGIN_Y - offset)
-    return straighten(image[y0:y1, x0:x1], gear)
+    return straighten(fill_below(image[y0:y1, x0:x1], bottom + MARGIN_Y - offset - image.shape[0]), gear)
 
 
 def straighten(part, gear: str = ""):

@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .build_dataset import LADDER, MARGIN_X, MARGIN_Y, VALIDATION, here, letterbox, straighten
+from .build_dataset import LADDER, MARGIN_X, MARGIN_Y, VALIDATION, fill_below, here, letterbox, straighten
 from .build_dataset import video
 from .model import decode
 from .selftrain import BLANK_STD, DEVICE, ROOT, load_model, to_tensor
@@ -49,7 +49,9 @@ def area_of(case_id: str):
 
 
 def stream(case_id: str, src: dict, log: Path):
-    """사례 구간의 모든 프레임에서 점수 영역(BGR, 바로 세운 것)을 차례로 내놓는다. ffmpeg 기록은 log 에 남긴다."""
+    """사례 구간의 모든 프레임에서 점수 영역(BGR, 바로 세운 것)을 차례로 내놓는다. ffmpeg 기록은 log 에 남긴다.
+
+    화면 맨 아래 밖으로 나가는 줄은 마지막 줄로 채운다(fill_below. 모듈의 Picture.Part 와 같다)."""
     gear = case_id.rsplit("-", 2)[0]
     left, top, right, bottom = area_of(case_id)
     x0, y0 = max(0, left - MARGIN_X), max(0, top - MARGIN_Y)
@@ -65,7 +67,7 @@ def stream(case_id: str, src: dict, log: Path):
             if len(raw) < size:
                 break
             frame = np.frombuffer(raw, np.uint8).reshape(h, w, 3)[:, :, ::-1]          # RGB → BGR
-            yield straighten(np.ascontiguousarray(frame), gear)
+            yield straighten(np.ascontiguousarray(fill_below(frame, bottom + MARGIN_Y - 1080)), gear)
 
 
 def read_case(case_id: str, src: dict, model, out: Path) -> int:

@@ -367,7 +367,7 @@ sealed class CollectionWindow:CompactDialog
    case ScanEnd.Empty:
     Stopped("게임의 ALL 목록에서 곡을 찾지 못했습니다.",null,null);Notify();break;
    case ScanEnd.UnknownPattern:
-    Stopped("프로그램의 곡 목록에 없는 패턴이 있습니다.","중단한 곡",result.LastTitle,"메인 창에서 ‘업데이트 확인’을 눌러 새 버전이 있는지 봐 주세요.");Notify();break;
+    Stopped("게임에 표시된 패턴과 프로그램의 곡 목록이 일치하지 않습니다.","중단한 곡",result.LastTitle,"메인 창에서 ‘업데이트 확인’을 눌러 새 버전이 있는지 봐 주세요.");Notify();break;
    case ScanEnd.TooMany:
     limitCounts.Text=$"확인 필요 {result.Questions}건({result.Allowed}건까지만 넘어가며 읽습니다)\n곡 확인 {result.SongQuestions}건 · 점수 확인 {result.CellQuestions}건";
     limitFold.Set(false);limitInside.Visible=false;Show(Stage.TooMany);Notify();break;

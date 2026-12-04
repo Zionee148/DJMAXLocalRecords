@@ -11,16 +11,22 @@ public sealed class Picture
 
     public bool Empty => Height <= 0 || Width <= 0;
 
-    /// <summary>영역(Box) 둘레에 여백을 두고 자른 조각. 그림 밖은 잘라 낸다.</summary>
+    /// <summary>영역(Box) 둘레에 여백을 두고 자른 조각. 그림의 왼쪽·위·오른쪽 밖은 잘라 낸다.
+    /// 아래 밖으로 나가는 줄은 그림의 마지막 줄을 되풀이해 채운다: 띠의 아래 끝은 화면의 맨 아래이고, 숫자 줄이 거기 닿는 기어는
+    /// 아래 여백이 없는 조각이 되어 판독이 무너진다(LUCKY BUNNY).</summary>
     public Picture Part(Box box, int marginX = Margin.X, int marginY = Margin.Y)
     {
         int xa = Math.Max(0, Numbers.Round(box.X0) - marginX), ya = Math.Max(0, Numbers.Round(box.Y0) - marginY);
-        int xb = Math.Min(Width, Numbers.Round(box.X1) + marginX), yb = Math.Min(Height, Numbers.Round(box.Y1) + marginY);
+        int below = Numbers.Round(box.Y1) + marginY;
+        int xb = Math.Min(Width, Numbers.Round(box.X1) + marginX), yb = Math.Min(Height, below);
         int w = Math.Max(0, xb - xa), h = Math.Max(0, yb - ya);
-        var data = new byte[h * w * 3];
+        int fill = h > 0 && w > 0 ? Math.Max(0, below - Height) : 0;
+        var data = new byte[(h + fill) * w * 3];
         for (int y = 0; y < h; y++)
             Buffer.BlockCopy(Data, ((ya + y) * Width + xa) * 3, data, y * w * 3, w * 3);
-        return new Picture(data, h, w);
+        for (int y = h; y < h + fill; y++)
+            Buffer.BlockCopy(data, (h - 1) * w * 3, data, y * w * 3, w * 3);
+        return new Picture(data, h + fill, w);
     }
 
     /// <summary>자세 가설대로 돌리고 띠만 남긴다. pose 가 없으면 그대로.</summary>
