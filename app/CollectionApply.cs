@@ -7,10 +7,14 @@ namespace LadderRecords;
 /// Values: 점수(1~1,000,000) 또는 기록 없음(null. 게임에서 `-`). 패턴이 없는 빈칸은 들어오지 않는다(비교하지 않는다).
 /// Protected: 제외한 키. ProtectedSongs: 곡 전체를 보호하는 곡(곡을 고르지 않고 묶음을 다 제외한 때의 남은 후보 곡).
 /// Seen: 이번 게임 목록에 나온 곡. 보호한 후보 곡도 넣는다. 곡 목록에 있고 여기에 없는 곡은 모든 패턴을 기록 없음으로 본다
+/// Scope: 팩 선택으로 읽었으면 그 범위(전체 가져오기는 null). 범위 밖의 곡은 어느 셈에도 들어가지 않는다(기록이 그대로 남는다)
 /// </summary>
 sealed class CollectionOutcome
 {
  public required string ProfileId{get;init;}
+ public CollectionScope? Scope{get;init;}
+ /// <summary>이번 가져오기가 다루는 곡인가(전체 가져오기는 모든 곡, 팩 선택은 고른 팩의 곡)</summary>
+ public bool Covers(string songId)=>Scope==null||Scope.Has(songId);
  public Dictionary<string,int?> Values{get;}=new(StringComparer.Ordinal);
  public HashSet<string> Protected{get;}=new(StringComparer.Ordinal);
  public HashSet<string> ProtectedSongs{get;}=new(StringComparer.Ordinal);
@@ -24,7 +28,8 @@ sealed class CollectionOutcome
  {
   if(result.End!=ScanEnd.Done||result.Items.Count==0)throw new InvalidOperationException("끝까지 읽은 결과가 아니다");
   if(result.Questions>0||result.Items.Any(i=>i.Judge.Song==null||i.Sure.Any(s=>!s)))throw new InvalidOperationException("확인할 것이 남은 결과다(판독 검수를 거친다)");
-  var outcome=new CollectionOutcome{ProfileId=profileId};
+  if(result.Scope!=null&&result.Items.Any(i=>!result.Scope.Has(i.Judge.Song!)))throw new InvalidOperationException("고른 팩의 곡이 아닌 곡이 든 결과다");
+  var outcome=new CollectionOutcome{ProfileId=profileId,Scope=result.Scope};
   foreach(var item in result.Items)
   {
    var song=item.Judge.Song!;outcome.Seen.Add(song.Id);
@@ -36,6 +41,16 @@ sealed class CollectionOutcome
    }
   }
   return outcome;
+ }
+ /// <summary>'선택한 팩 목록에 없던 곡' 검수의 결과를 더한 사본. 기존 기록을 유지하기로 한 곡(keep)은 곡 전체를 보호하고 이번 목록에 나온 것으로 둔다.
+ /// '컬렉션에 기록 없음으로 처리'를 고른 곡은 넣지 않는다: 목록에 없는 곡이라 모든 패턴이 기록 없음으로 셈해진다</summary>
+ public CollectionOutcome Keeping(IEnumerable<string> keep)
+ {
+  var copy=new CollectionOutcome{ProfileId=ProfileId,Scope=Scope};
+  foreach(var (key,score) in Values)copy.Values[key]=score;
+  copy.Protected.UnionWith(Protected);copy.ProtectedSongs.UnionWith(ProtectedSongs);copy.Seen.UnionWith(Seen);
+  foreach(string song in keep){copy.ProtectedSongs.Add(song);copy.Seen.Add(song);}
+  return copy;
  }
 }
 
@@ -60,6 +75,8 @@ sealed record CollectionCandidate(Play Row,string NormalKey,int? Collection){pub
 sealed class CollectionPlan
 {
  public required string ProfileId{get;init;}
+ /// <summary>팩 선택으로 읽은 결과의 셈이면 그 범위(완료 화면이 이름을 적는다). 전체 가져오기는 null</summary>
+ public CollectionScope? Scope{get;init;}
  /// <summary>새 컬렉션 줄(순번은 적용할 때 준다. 여기서는 0)</summary>
  public List<Play> Adds{get;}=new();
  /// <summary>점수가 바뀌는 컬렉션 줄(높아지든 낮아지든 게임의 지금 값으로)</summary>
@@ -105,11 +122,12 @@ sealed class CollectionPlan
  public static CollectionPlan Make(RecordStore store,IReadOnlyDictionary<string,IReadOnlyList<string>> charts,CollectionOutcome outcome)
  {
   var profile=store.Active;if(profile.Id!=outcome.ProfileId)throw new InvalidOperationException("결과를 읽은 프로필이 지금 프로필이 아니다");
-  var plan=new CollectionPlan{ProfileId=profile.Id};
-  // 셈할 키와 이번 값: 읽은 값, 그리고 이번 목록에 없는 곡의 모든 패턴(기록 없음)
+  var plan=new CollectionPlan{ProfileId=profile.Id,Scope=outcome.Scope};
+  // 셈할 키와 이번 값: 읽은 값, 그리고 이번 목록에 없는 곡의 모든 패턴(기록 없음).
+  // 팩 선택이면 고른 팩의 곡만 셈한다: 다른 팩의 곡은 읽지 않았으므로 '목록에 없는 곡'이 아니다(추가·갱신·삭제·후보 어디에도 넣지 않는다)
   var values=new SortedDictionary<string,(int? Score,bool Missing)>(StringComparer.Ordinal);
-  foreach(var (key,score) in outcome.Values)values[key]=(score,false);
-  foreach(var (song,keys) in charts)if(!outcome.Seen.Contains(song))foreach(string key in keys)values.TryAdd(key,(null,true));
+  foreach(var (key,score) in outcome.Values)if(outcome.Covers(CollectionOutcome.SongOf(key)))values[key]=(score,false);
+  foreach(var (song,keys) in charts)if(outcome.Covers(song)&&!outcome.Seen.Contains(song))foreach(string key in keys)values.TryAdd(key,(null,true));
   var collection=profile.Plays.Where(p=>p.Source==PlaySource.Collection).GroupBy(p=>p.Key,StringComparer.Ordinal).ToDictionary(g=>g.Key,g=>g.First(),StringComparer.Ordinal);
   foreach(var (key,(score,missing)) in values)
   {
@@ -130,7 +148,7 @@ sealed class CollectionPlan
   }
   foreach(var row in profile.Plays)
   {
-   if(outcome.Guards(row.Key))continue;
+   if(!outcome.Covers(CollectionOutcome.SongOf(row.Key))||outcome.Guards(row.Key))continue;   // 일괄 삭제도 고른 팩 안에서만
    if(row.Source==PlaySource.VArchive)plan.VArchive.Add(row);
    else if(row.Source==PlaySource.OldRate&&RecordStore.NormalKey(row.Key)==null)plan.OldRate.Add(row);
   }

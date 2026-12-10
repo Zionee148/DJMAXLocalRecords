@@ -8,6 +8,11 @@
                             주지 않으면 0.0.0(개발용 빌드)이고 그 묶음은 새 버전을 확인하지 않는다.
           --out <저장할 곳>          주지 않으면 저장소 맨 위의 dist 폴더
           --personal <개인 기록 폴더>  개인용을 만들 때만 필요하다. 배포용은 개인 기록 폴더 없이 만든다
+          --settings-from <설정 파일>  개인용: 개인 기록 폴더의 preferences.json 대신 이 파일을 넣는다(읽기만 한다).
+                                       앞 묶음에서 앱이 적은 설정을 이어 쓸 때(예: 앞 묶음의 UserData\\preferences.json).
+                                       묶음정보에 두 파일의 크기·해시를 함께 적고, 파일 목록은 넣은 파일로 적는다.
+                                       앞 묶음의 파일을 주면 묶음정보에는 그 묶음이 backup 으로 이름이 바뀌기 전의 자리가 적힌다.
+                                       이름이 preferences.json 이고 JSON 객체가 아니면 빌드하기 전에 멈춘다
     두 폴더를 늘 같은 곳으로 쓰려면 환경 변수(DJMAX_BUNDLE_OUT, DJMAX_PERSONAL_RECORDS)나
     저장소 맨 위의 local-paths.json(git 에 넣지 않는 파일. {"bundle_out": "…", "personal_records": "…"})에 적어 둔다.
     쓰는 순서: 명령의 옵션 → 환경 변수 → local-paths.json → (저장할 곳만) dist
@@ -24,6 +29,7 @@
      개인 기록 폴더에 'UserData'가 있으면 그 안의 것을 읽는다(v1.2.0 부터 앱이 개인 자료를 두는 자리다.
      그 폴더가 생긴 뒤로 맨 위의 records.json 등은 옮기기 전의 옛 원본이다). 없으면 맨 위의 것을 읽는다.
      appearance.json 은 넣지 않고(새 기본 디자인을 쓴다) 앱 폴더 밖에 따로 남긴다.
+     --settings-from 을 주면 preferences.json 은 그 파일을 넣는다(앞 묶음에서 앱이 적은 설정을 이어 쓸 때).
      배포용: 개인 자료를 넣지 않는다. 앱이 빈 기록과 기본 설정으로 시작한다.
   4. <저장할 곳>\\<개인용|배포용>\\DJMAXLocalRecords 에 둔다. 이미 있으면 지우지 않고
      DJMAXLocalRecords-backup-날짜-시각 으로 이름을 바꿔 남긴다.
@@ -84,6 +90,7 @@ DEFAULT_PERSONAL = local_path("personal_records", "DJMAX_PERSONAL_RECORDS")
 
 # 개인용에 옮겨 넣는 것. records.json 은 반드시 있어야 한다
 CARRY = ["records.json", "records.json.bak", "hotkeys.json", "preferences.json", "records-view.json"]
+SETTINGS = "preferences.json"   # --settings-from 이 바꿔 넣는 것
 # 옮겨 넣지 않고 앱 폴더 밖에 남기는 것. 개인용도 새 기본 디자인을 쓴다
 DESIGN = "appearance.json"
 # 앱이 실행 중에 실행 파일 옆에 만드는 것. 빌드 결과에 있으면 안 되고 배포용에는 끝까지 없어야 한다
@@ -98,10 +105,13 @@ DROP = {".pdb", ".lib"}
 # 이것이 없으면 앱이 뜨지 않는다. 실행 자료(app\runtime\)는 따로 하나하나 견준다
 MUST_HAVE = [
     "DJMAXLocalRecords.exe", "DJMAXLocalRecords.dll", "DJMAXLocalRecords.runtimeconfig.json",
-    "DJMAXLocalRecords.deps.json", "DjmaxScore.dll", "onnxruntime.dll", "overlay.html",
+    "DJMAXLocalRecords.deps.json", "DjmaxScore.dll", "onnxruntime.dll",
     # .NET 실행 환경이 함께 들어 있어야 한다
     "coreclr.dll", "hostfxr.dll", "System.Windows.Forms.dll",
 ]
+# 앱 폴더에 그대로 복사되는 화면 파일(app\ 바로 아래). 그 소스에 있는 것은 빠짐없이 원본과 같아야 한다.
+# 소스에 있는 것만 보는 것은 업데이트 시험이 옛 커밋으로 만드는 9.0.0 에 새 화면 파일(ban.html)이 없기 때문이다
+PAGES = ["overlay.html", "ban.html"]
 
 KINDS = {"개인용": ["개인용"], "배포용": ["배포용"], "둘다": ["개인용", "배포용"],
          "personal": ["개인용"], "public": ["배포용"], "both": ["개인용", "배포용"]}
@@ -275,6 +285,12 @@ def make_app_folder(publish: Path, source: Path, app: Path) -> None:
         shutil.copy2(path, target)
 
     missing = [name for name in MUST_HAVE if not (app / name).is_file()]
+    for name in PAGES:
+        page = source / "app" / name
+        if page.is_file() and (not (app / name).is_file() or sha256(app / name) != sha256(page)):
+            missing.append(name)
+    if not (source / "app" / "overlay.html").is_file():
+        missing.append("overlay.html(소스)")
     # 실행 자료는 app\runtime\ 의 구조 그대로 앱 폴더에 있어야 한다(앱 프로젝트의 복사 규칙)
     runtime = source / "app" / "runtime"
     for path in files_under(runtime):
@@ -341,8 +357,8 @@ def make_zip(app: Path, target: Path) -> str:
     return sha256(target)
 
 
-def carry_personal(personal: Path, app: Path, staged: Path) -> list[str]:
-    """개인 기록 폴더에서 기록과 설정을 읽어 넣는다. 묶음정보에 적을 줄을 돌려준다."""
+def carry_personal(personal: Path, app: Path, staged: Path, settings: Path | None = None) -> list[str]:
+    """개인 기록 폴더에서 기록과 설정을 읽어 넣는다. 묶음정보에 적을 줄을 돌려준다. settings: preferences.json 대신 넣을 파일"""
     built = {p.relative_to(app).as_posix().lower() for p in files_under(app)}
     folder, personal = personal, personal_source(personal)   # folder: 개인 기록 폴더(프로그램 폴더), personal: 그 안에서 개인 자료가 있는 곳
     notes = [f"개인 자료를 읽은 곳: {personal}", f"옮겨 넣은 개인 자료({USER_FOLDER} 폴더에):"]
@@ -351,6 +367,17 @@ def carry_personal(personal: Path, app: Path, staged: Path) -> list[str]:
     target.mkdir()
     for name in CARRY:
         origin = personal / name
+        if name == SETTINGS and settings is not None:   # --settings-from: 개인 기록 폴더의 것 대신 넣는다. 두 파일을 함께 적는다
+            if origin.is_file():
+                carried.add(origin.relative_to(folder).as_posix().lower())
+                notes.append(f"  ({name} 은 넣지 않음) {name}  {origin.stat().st_size:,}바이트  고친 날 {modified(origin)}  sha256 {sha256(origin)}")
+            notes.append(f"  {name} 대신 넣은 설정: {settings}")
+            before = sha256(settings)
+            shutil.copy2(settings, target / name)
+            if not (sha256(target / name) == before == sha256(settings)):
+                raise Stop(f"복사하는 사이에 {settings} 이 바뀌었다. 그 앱을 끄고 다시 한다.")
+            notes.append(f"  {name}  {settings.stat().st_size:,}바이트  고친 날 {modified(settings)}  sha256 {before}")
+            continue
         if not origin.is_file():
             notes.append(f"  (없음) {name}")
             print(f"  개인 폴더에 없음: {name}")
@@ -429,6 +456,8 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="저장할 곳 (기본: %(default)s)")
     parser.add_argument("--personal", type=Path, default=DEFAULT_PERSONAL,
                         help="개인 기록 폴더. 개인용을 만들 때만 필요하다 (기본: %(default)s)")
+    parser.add_argument("--settings-from", type=Path,
+                        help="개인용: 개인 기록 폴더의 preferences.json 대신 넣을 설정 파일(앞 묶음의 설정을 이어 쓸 때. 읽기만 한다)")
     args = parser.parse_args()
     # 다른 프로그램이 출력을 받아 기록할 때도 줄 순서가 섞이지 않고, 인코딩할 수 없는 글자 때문에 멈추지 않게 한다
     for stream in (sys.stdout, sys.stderr):
@@ -442,6 +471,21 @@ def main() -> int:
         check_targets(args.out, args.personal, kinds)
         if "개인용" in kinds:
             check_personal(args.personal)
+        if args.settings_from is not None:
+            if "개인용" not in kinds:
+                raise Stop("--settings-from 은 개인용을 만들 때만 쓴다.")
+            if not args.settings_from.is_file():
+                raise Stop(f"--settings-from 의 파일이 없다: {args.settings_from}")
+            # 앱이 설정으로 읽는 파일인지 본다: 이름이 preferences.json 이고 JSON 객체.
+            # 같은 폴더의 hotkeys.json(배열)을 넣으면 앱이 주 화면을 열지 못하고, records.json(객체)을 넣으면 설정이 모두 기본값이 된다
+            if args.settings_from.name.lower() != SETTINGS:
+                raise Stop(f"--settings-from 에는 {SETTINGS} 를 준다: {args.settings_from}")
+            try:
+                settings = json.loads(args.settings_from.read_text(encoding="utf-8-sig"))
+            except (ValueError, OSError) as e:
+                raise Stop(f"--settings-from 의 파일을 설정으로 읽지 못했다({args.settings_from}): {e}")
+            if not isinstance(settings, dict):
+                raise Stop(f"--settings-from 의 파일이 설정의 꼴(JSON 객체)이 아니다: {args.settings_from}")
 
         publish, source, build_notes = build(work, args.version)
         made = datetime.now()
@@ -456,7 +500,7 @@ def main() -> int:
             notes.append(f"라이선스·고지문: {', '.join(NOTICES)} (파일 {add_notices(source, app)}개)")
             write_manifest(app, args.version)
             if kind == "개인용":
-                notes += carry_personal(args.personal, app, staged)
+                notes += carry_personal(args.personal, app, staged, args.settings_from)
             else:
                 refuse_user_files(app)
                 notes.append("개인 자료: 넣지 않음(빈 기록과 기본 설정으로 시작한다)")

@@ -34,21 +34,21 @@ static partial class ScoreReplayChecks
  {
   readonly string source;readonly double start,length;
   readonly byte[] current=new byte[Width*Height*4];readonly object gate=new();
-  Process? ffmpeg;Thread? reader;Stopwatch clock=new();volatile bool stop;
+  Process? ffmpeg;Thread? reader;Stopwatch clock=new();volatile bool stop;double offset;
   public volatile int Frames;public volatile bool Ended;
-  public double Seconds=>clock.Elapsed.TotalSeconds;
+  public double Seconds=>offset+clock.Elapsed.TotalSeconds;
   public Replay(string source,double start,double length){this.source=source;this.start=start;this.length=length;}
-  // 처음부터 튼다. 이미 틀고 있었으면 멈추고 처음부터 다시 튼다(시계도 0 부터).
-  public void Start()
+  // 처음부터 튼다. 이미 틀고 있었으면 멈추고 처음부터 다시 튼다(시계도 0 부터). skip 을 주면 그만큼 뒤에서부터 튼다(시계도 그 초부터)
+  public void Start(double skip=0)
   {
    Stop();
    var info=new ProcessStartInfo("ffmpeg"){RedirectStandardOutput=true,RedirectStandardError=true,UseShellExecute=false,CreateNoWindow=true};
-   foreach(string a in new[]{"-nostdin","-hide_banner","-loglevel","error","-ss",start.ToString("R",Inv),"-t",length.ToString("0.0##",Inv),"-i",source,
+   foreach(string a in new[]{"-nostdin","-hide_banner","-loglevel","error","-ss",(start+skip).ToString("R",Inv),"-t",(length-skip).ToString("0.0##",Inv),"-i",source,
     "-an","-vf",$"fps={Fps},scale={Width}:{Height}","-f","rawvideo","-pix_fmt","bgra","-"})info.ArgumentList.Add(a);
    var process=Process.Start(info)??throw new Exception("ffmpeg 을 시작하지 못했습니다.");
    process.ErrorDataReceived+=(_,_)=>{};process.BeginErrorReadLine();
    var watch=Stopwatch.StartNew();
-   ffmpeg=process;clock=watch;stop=false;Ended=false;Frames=0;
+   ffmpeg=process;clock=watch;offset=skip;stop=false;Ended=false;Frames=0;
    reader=new Thread(()=>Pump(process,watch)){IsBackground=true};reader.Start();
   }
   void Stop()

@@ -15,7 +15,7 @@ namespace LadderRecords;
 // 제목이 둘 이상의 곡을 가리키면(이름이 같은 곡) 제품의 판독은 곡을 정하지 않는다: 이 검사는 두 곡 뒤의 화면에서 그 곡의 줄(고른 줄의 둘째 윗줄)의 아티스트를 읽어 정한다.
 // 예상한 목록에 없는 곡이나 떨어져서 다시 나온 곡이 하나라도 있으면 실패다. 두 프레임 확인은 서로 다른 두 프레임이 같은 값을 냈을 때만 센다.
 [SupportedOSPlatform("windows10.0.19041")]
-static class CollectionChecks
+static partial class CollectionChecks
 {
  const int TitleChanged=60,CellChanged=25;
  sealed record FrameRead(int Index,Mask Title,Mask[] Cells,Mask Best,Mask Category,byte[]? List=null);

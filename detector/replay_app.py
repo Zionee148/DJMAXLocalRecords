@@ -102,7 +102,8 @@ def summarize(out):
 
 
 FLOWS = ["pending-next-confirm", "pending-next-cancel", "saved-then-restart", "pending-restart", "change-during-request",
-         "cancel-during-request", "guards", "records-during-pending", "stale-dialogs"]
+         "cancel-during-request", "guards", "records-during-pending", "stale-dialogs", "result-then-register", "result-expires",
+         "boundary-during-request", "other-song-during-pending"]
 
 
 def flows(name: str, case: str, workers: int, picked: list):

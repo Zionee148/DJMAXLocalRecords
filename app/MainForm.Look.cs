@@ -42,7 +42,7 @@ partial class MainForm
  /// <summary>감지 흐름의 상태 글. 조작 오류가 떠 있는 동안에는 적지 않는다(지나간 감지 상태는 버린다. 다음 것이 곧 온다)</summary>
  void Detected(string text){if(AlertShown){detectedMeanwhile=text;return;}alertText=null;detectedMeanwhile=null;status.Text=text;}
  // 저장 확인(주 화면 오른쪽). 목표·현재(readout)와 같은 자리에 번갈아 보인다
- readonly ConfirmPanel confirmPanel=new();SectionHeader? songHead;Control[] readout=Array.Empty<Control>();Button? registerButton;bool confirmShown;string? pendingNote;
+ readonly ConfirmPanel confirmPanel=new();SectionHeader? songHead;Control[] readout=Array.Empty<Control>();Button? registerButton,resultButton;bool confirmShown;string? pendingNote;
  // SCORE 상태의 둘째 줄부터(해상도 안내, 자동 인식을 쓸 수 없을 때의 안내). 등록 실패 안내가 없을 때 그 자리에 보인다
  readonly Label scoreNote=new(){Text="",Tag="dim",UseMnemonic=false,Visible=false,Margin=Padding.Empty,Font=Theme.Px(AppFonts.Ui,9f)};
  Control? scrollArea;   // 주 화면 전체를 담고 스크롤되는 패널. 미리 보기가 화면 밖으로 밀렸는지 볼 때 쓴다
@@ -114,7 +114,7 @@ partial class MainForm
  {
   var pending=session.Pending;bool confirming=pending!=null;
   // 등록을 누른 순간(점수 확인이 시작될 때) 한 번: 목표·현재 아래로 빛이 지난다
-  if(activeRegistration!=null&&!ReferenceEquals(activeRegistration,scannedRequest)){scannedRequest=activeRegistration;if(!confirmShown)Scan();}
+  if(((object?)activeRegistration??activeResult) is {} checking&&!ReferenceEquals(checking,scannedRequest)){scannedRequest=checking;if(!confirmShown)Scan();}
   if(pending!=null)
   {
    if(hotkeys.Items.Count==5)confirmPanel.Keys(Hotkeys.Format(hotkeys.Items[2]),Hotkeys.Format(hotkeys.Items[3]));
@@ -139,7 +139,7 @@ partial class MainForm
  void ShowStatusKind()
  {
   if(server==null)return;   // 창을 만드는 도중
-  statusDot.Kind=scoreAdvice.Text.Length>0||AlertShown?"bad":activeRegistration!=null||session.Pending!=null?"stripe":session.Running&&session.Locked!=null?"good":"dim";
+  statusDot.Kind=scoreAdvice.Text.Length>0||AlertShown?"bad":Checking||session.Pending!=null?"stripe":session.Running&&session.Locked!=null?"good":"dim";
  }
  // 저장 확인에 보일 것. '기존 최고 기록'은 지금 저장돼 있는 값이다(확인을 기다리는 동안 기록이 바뀌면 다시 그린다. 저장은 그 순간의 값과 견준다).
  // 등록할 기록의 색: 기존 기록 이상이면 연두, 미만이면 빨강(스코어가 있으면 스코어로, 없으면 퍼센트를 스코어로 바꿔 견준다)
@@ -158,7 +158,7 @@ partial class MainForm
   void Fit(){int height=label.GetPreferredSize(new Size(label.Width,0)).Height;if(label.Height!=height)label.Height=height;}   // 너비와 글꼴은 창이 뜰 때 커질 수 있다
   label.TextChanged+=(_,_)=>Fit();label.FontChanged+=(_,_)=>Fit();Fit();
  }
- void SaveOptions()=>new UserOptions(keptFullscreen,scoreImagesOption.Checked,Theme.Dark,ChosenScale==100,sender?.Settings??savedSender,ChosenScale).Save(optionsPath);
+ void SaveOptions()=>new UserOptions(keptFullscreen,scoreImagesOption.Checked,Theme.Dark,ChosenScale==100,sender?.Settings??savedSender,ChosenScale,resultKeyChoice,banKeyChoice).Save(optionsPath);
  // 앱 표시 크기: 100·125·150·175·200% 에서 고른다. 다시 켤 때 적용된다(열려 있는 창의 글꼴과 자리를 모두 다시 만들어야 해서).
  // 예전의 '작게 보기' 체크 상자를 대신한다(켜 두었던 사람은 100% 로 이어받는다. Theme.FirstChoice)
  readonly ThemedCombo scaleChoice=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=76,Roomy=true,AccessibleName="앱 표시 크기"};

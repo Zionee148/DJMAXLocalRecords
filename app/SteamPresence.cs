@@ -1,40 +1,120 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
-using Microsoft.Win32;
 namespace LadderRecords;
 record SteamChart(string Mode,string Name,int Button,string Pattern){public string Key=>$"{Mode}|{Name}|{Button}|{Pattern}";}
 record SteamSnapshot(bool Available,SteamChart? Chart,string Detail);
+// 주 프로그램이 곡 정보를 얻는 곳. 주 프로그램은 Steam 에 접속하지 않는다.
+// 디맥의 게임 번호로 Steam 에 접속한 프로세스가 살아 있는 동안 Steam 은 디맥을 실행 중으로 본다. 접속을 끊어도 그 프로세스가 끝나기 전에는 풀리지 않는다.
+// 그래서 접속과 읽기는 게임이 켜져 있는 동안만 사는 자식 프로세스(SteamReader)에 맡기고, 여기서는 그것을 띄우고 그것이 보낸 마지막 상태를 답한다.
+// 자식이 남으면 실행 표시도 남는다. 자식은 게임이 끝나면 스스로 끝나고(감지를 중지해 Read 가 불리지 않는 동안에도), 여기서도 게임이 꺼진 것을 보면 끝내며,
+// 이 프로그램이 끝날 때에는 끝난 것을 확인하고, 이 프로그램이 죽으면 Windows 가 끝낸다(작업 객체).
 class SteamPresence:IDisposable
 {
- IntPtr library,friends,user;bool initialized;DateTime retry;
- // 게임이 켜져 있을 때만 Steam 에 접속한다. 이 접속은 디맥의 게임 번호로 하는 것이라, 접속해 있는 동안 Steam 은 디맥이 실행 중이라고 본다:
- // 늘 접속해 두면 게임을 켜지 않았는데 이 프로그램만 켜도 실행 중으로 뜨고, 게임을 꺼도 이 프로그램이 켜져 있으면 실행 중으로 남는다. 그래서 게임이 꺼지면 접속을 끊는다.
- // 게임 프로세스가 있는지는 1초에 한 번만 본다(Read 는 0.1초마다 불린다). 알아내지 못한 때에는: 접속해 있으면 그대로 두고(한 번의 실패로 끊지 않는다), 접속하지 않은 채면 접속을 시도하지 않고 다음에 다시 본다
  public const string WaitingText="게임 실행 대기";
- internal Func<bool> GameRunning=FindGame;
- bool gameSeen;long gameCheckedAt=long.MinValue;
- static bool FindGame(){var found=System.Diagnostics.Process.GetProcessesByName("DJMAX RESPECT V");try{return found.Length>0;}finally{foreach(var process in found)process.Dispose();}}
- bool GameOn(){long now=Environment.TickCount64;if(gameCheckedAt==long.MinValue||now-gameCheckedAt>=1000){gameCheckedAt=now;try{gameSeen=GameRunning();}catch{gameSeen=initialized;}}return gameSeen;}
- /// <summary>지금 Steam 에 접속해 있는가(검사가 본다)</summary>
- internal bool Connected=>initialized;
- [UnmanagedFunctionPointer(CallingConvention.Cdecl)]delegate int InitCall(IntPtr error);
- [UnmanagedFunctionPointer(CallingConvention.Cdecl)]delegate IntPtr Accessor();
- [UnmanagedFunctionPointer(CallingConvention.Cdecl)]delegate ulong UserId(IntPtr self);
- [UnmanagedFunctionPointer(CallingConvention.Cdecl)]delegate uint AppId(IntPtr self);
- [UnmanagedFunctionPointer(CallingConvention.Cdecl)]delegate IntPtr RichValue(IntPtr self,ulong id,[MarshalAs(UnmanagedType.LPUTF8Str)]string key);
- [UnmanagedFunctionPointer(CallingConvention.Cdecl)]delegate void VoidCall();
- T Export<T>(string name) where T:Delegate=>Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library,name));
- IntPtr Interface(string prefix,params string[] versions){foreach(var v in versions)if(NativeLibrary.TryGetExport(library,prefix+v,out var address)){var p=Marshal.GetDelegateForFunctionPointer<Accessor>(address)();if(p!=IntPtr.Zero)return p;}throw new Exception("스팀 인터페이스를 사용할 수 없습니다.");}
- static string FindLibrary(){var game=System.Diagnostics.Process.GetProcessesByName("DJMAX RESPECT V").FirstOrDefault();if(game!=null)try{string? exe=game.MainModule?.FileName;if(exe!=null){string path=Path.Combine(Path.GetDirectoryName(exe)!,"DJMAX RESPECT V_Data","Plugins","x86_64","steam_api64.dll");if(File.Exists(path))return path;}}catch{}
-  string steam=Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam","SteamPath",null) as string??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),"Steam");var roots=new List<string>{steam};string config=Path.Combine(steam,"steamapps","libraryfolders.vdf");if(File.Exists(config))foreach(Match m in Regex.Matches(File.ReadAllText(config),"\"path\"\\s*\"([^\"]+)\""))roots.Add(m.Groups[1].Value.Replace(@"\\",@"\"));foreach(string root in roots){string path=Path.Combine(root,"steamapps","common","DJMAX RESPECT V","DJMAX RESPECT V_Data","Plugins","x86_64","steam_api64.dll");if(File.Exists(path))return path;}throw new Exception("디맥 설치 폴더의 스팀 연동 파일을 찾지 못했습니다.");
+ /// <summary>게임 프로세스의 번호(없으면 0). 인자는 지금 따라가고 있는 번호(없으면 0): 그 프로세스가 아직 있으면 그 번호를 그대로 답한다.</summary>
+ internal Func<int,int> FindGame=Find;
+ /// <summary>자식을 띄운다. 인자는 게임 프로세스의 번호. 검사는 Steam 을 쓰지 않는 것으로 바꿔 넣는다.</summary>
+ internal Func<int,Process> StartReader=id=>Launch(SteamReader.Flag,id,Environment.ProcessId);
+ /// <summary>자식이 죽었을 때 다시 띄우기까지의 간격과, 자식에게서 소식이 끊겼을 때 멈춘 것으로 보는 시간(ms).</summary>
+ internal int RetryMs=5000,SilentMs=15000;
+ sealed class Feed{public volatile SteamSnapshot? Latest;public long HeardAt;}   // 자식 하나가 보낸 것. 자식마다 따로 둔다(끝낸 자식의 늦은 줄이 새 자식의 것에 섞이지 않게)
+ Process? reader;Feed? feed;int readerGame;long retryAt;IntPtr job;
+ int game;long gameCheckedAt=long.MinValue;
+ internal static int Find(int following)   // 게임 창 따라가기도 쓴다(MainForm.GameWindow.cs)
+ {
+  var found=Process.GetProcessesByName("DJMAX RESPECT V");
+  try
+  {
+   int first=0;
+   foreach(var process in found)
+   {
+    bool ended=false;try{ended=process.HasExited;}catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}   // 물어볼 수 없으면 켜져 있는 것으로 친다
+    if(ended)continue;
+    if(process.Id==following)return following;
+    if(first==0)first=process.Id;
+   }
+   return first;
+  }
+  finally{foreach(var process in found)process.Dispose();}
  }
- public SteamSnapshot Read(){try{
-  if(!GameOn()){if(initialized){try{Export<VoidCall>("SteamAPI_Shutdown")();}catch{}initialized=false;}retry=default;return new(true,null,WaitingText);}
-  if(!initialized){if(DateTime.UtcNow<retry)return new(false,null,"스팀 연결 실패 · 잠시 뒤 다시 연결합니다");retry=DateTime.UtcNow.AddSeconds(5);if(library==IntPtr.Zero)library=NativeLibrary.Load(FindLibrary());Environment.SetEnvironmentVariable("SteamAppId","960170");Environment.SetEnvironmentVariable("SteamGameId","960170");var error=Marshal.AllocHGlobal(1024);try{Marshal.Copy(new byte[1024],0,error,1024);if(Export<InitCall>("SteamAPI_InitFlat")(error)!=0)throw new Exception("스팀 연결 실패: "+Marshal.PtrToStringUTF8(error));}finally{Marshal.FreeHGlobal(error);}initialized=true;friends=Interface("SteamAPI_SteamFriends_v","018","017");user=Interface("SteamAPI_SteamUser_v","023","022","021");var utils=Interface("SteamAPI_SteamUtils_v","010","009");if(Export<AppId>("SteamAPI_ISteamUtils_GetAppID")(utils)!=960170)throw new Exception("스팀 게임 번호가 일치하지 않습니다.");}
-  Export<VoidCall>("SteamAPI_RunCallbacks")();ulong id=Export<UserId>("SteamAPI_ISteamUser_GetSteamID")(user);var read=Export<RichValue>("SteamAPI_ISteamFriends_GetFriendRichPresence");string Value(string key)=>Marshal.PtrToStringUTF8(read(friends,id,key))??"";
-  string mode=Value("gamemode"),name=Value("songname"),button=Value("keymode"),pattern=NormalizePattern(Value("difficult"));if(string.IsNullOrWhiteSpace(name))return new(true,null,string.IsNullOrWhiteSpace(mode)?"스팀 플레이 대기":"스팀 플레이 대기 · "+mode);if(mode is not ("FREESTYLE" or "LADDERMATCH" or "OPENMATCH"))return new(true,null,"지원하지 않는 모드: "+mode);if(!Regex.IsMatch(button,@"^[4568]B$"))return new(false,null,"스팀 버튼 정보 확인 중");if(pattern is not ("NORMAL" or "HARD" or "MAXIMUM" or "SC"))return new(false,null,"스팀 난이도 정보 확인 중");return new(true,new(mode,name,int.Parse(button[..1]),pattern),$"스팀: {name} · {button} · {pattern}");
- }catch(Exception){if(initialized){try{Export<VoidCall>("SteamAPI_Shutdown")();}catch{}initialized=false;}retry=DateTime.UtcNow.AddSeconds(5);return new(false,null,"스팀 연결 실패 · 잠시 뒤 다시 연결합니다");}}   // 예외 원문(Steam 의 영어 글 등)은 상태 줄에 보이지 않는다
+ // 게임 프로세스가 있는지는 1초에 한 번만 본다(Read 는 0.1초마다 불린다). 알아내지 못한 때에는 직전의 판단을 그대로 둔다:
+ // 자식이 살아 있으면 그 게임이 켜져 있는 것으로 치고(한 번의 실패로 끝내지 않는다), 자식이 없으면 꺼져 있는 것으로 쳐서 띄우지 않고 다음에 다시 본다
+ int Game(long now){if(gameCheckedAt==long.MinValue||now-gameCheckedAt>=1000){gameCheckedAt=now;try{game=FindGame(readerGame);}catch{game=reader!=null?readerGame:0;}}return game;}
+ /// <summary>자식이 살아 있는가(검사가 본다). 자식이 살아 있는 동안 Steam 은 디맥을 실행 중으로 본다.</summary>
+ internal bool Connected=>ReaderId!=0;
+ /// <summary>살아 있는 자식의 프로세스 번호(없으면 0. 검사가 본다).</summary>
+ internal int ReaderId{get{try{return reader is {HasExited:false}?reader.Id:0;}catch(InvalidOperationException){return 0;}}}
+ /// <summary>자식이 작업 객체에 묶였는가(검사가 본다).</summary>
+ internal bool Bound{get;private set;}
+ public SteamSnapshot Read()
+ {
+  long now=Environment.TickCount64;
+  if(reader is {HasExited:true}){Drop();gameCheckedAt=long.MinValue;}   // 자식이 끝났다(게임이 끝났거나, 자식이 죽었다). 어느 쪽인지 게임을 바로 다시 본다
+  int on=Game(now);
+  if(on==0){Stop();retryAt=0;return new(true,null,WaitingText);}
+  if(reader!=null&&readerGame!=on){Stop();retryAt=0;}   // 게임이 꺼졌다 다시 켜졌다: 새 게임을 따라갈 자식을 새로 띄운다
+  if(reader==null)
+  {
+   if(now<retryAt)return SteamReader.Failed;   // 띄운 지 얼마 안 된 자식이 죽었다. 잇달아 띄우지 않는다
+   retryAt=now+RetryMs;
+   try{Begin(on,now);}catch(Exception){Stop();return SteamReader.Failed;}
+  }
+  var heard=feed!;
+  if(now-Volatile.Read(ref heard.HeardAt)>SilentMs){Stop();return SteamReader.Failed;}   // 자식이 멈췄다: 끝내고, 다음에 다시 띄운다
+  return heard.Latest??SteamReader.Connecting;
+ }
+ void Begin(int gameId,long now)
+ {
+  var process=StartReader(gameId);var mine=new Feed{HeardAt=now};
+  reader=process;readerGame=gameId;feed=mine;
+  Bind(process);
+  new Thread(()=>
+  {
+   try{while(process.StandardOutput.ReadLine() is {} line)if(SteamReader.Parse(line) is {} snapshot){mine.Latest=snapshot;Volatile.Write(ref mine.HeardAt,Environment.TickCount64);}}
+   catch(IOException){}catch(ObjectDisposedException){}catch(InvalidOperationException){}
+  }){IsBackground=true,Name="SteamReader"}.Start();
+ }
+ // 자식을 끝내고, 끝난 것을 확인한 뒤에 돌아온다. 자동 업데이트·복구는 이 프로그램이 끝난 뒤에 실행 파일을 바꾸는데, 그때 자식이 남아 있으면 그 파일이 잠겨 있고 '프로그램이 실행 중'으로 보인다
+ void Stop()
+ {
+  if(reader==null)return;
+  try{if(!reader.HasExited){reader.Kill();reader.WaitForExit(3000);}}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+  Drop();
+ }
+ void Drop(){reader?.Dispose();reader=null;feed=null;readerGame=0;Bound=false;}
+ /// <summary>이 실행 파일을 자식으로 띄우고 그 표준 출력을 받는다. 인자는 차례로 flag, 게임 프로세스의 번호, 주 프로그램의 프로세스 번호(owner), more.</summary>
+ internal static Process Launch(string flag,int gameId,int owner,params string[] more)
+ {
+  var start=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8,WorkingDirectory=AppContext.BaseDirectory};
+  start.ArgumentList.Add(flag);start.ArgumentList.Add(gameId.ToString());start.ArgumentList.Add(owner.ToString());foreach(string value in more)start.ArgumentList.Add(value);
+  return Process.Start(start)??throw new InvalidOperationException("곡 정보를 읽는 프로세스를 시작하지 못했습니다.");
+ }
+ // 작업 객체: 이 프로그램이 어떻게 끝나든(강제 종료 포함) 이 프로그램이 쥔 핸들이 닫히면 Windows 가 그 안의 자식을 끝낸다. 묶지 못해도 자식은 이 프로그램이 끝난 것을 스스로 보고 끝난다
+ [StructLayout(LayoutKind.Sequential)]struct BasicLimits{public long PerProcessUserTimeLimit,PerJobUserTimeLimit;public uint LimitFlags;public UIntPtr MinimumWorkingSetSize,MaximumWorkingSetSize;public uint ActiveProcessLimit;public UIntPtr Affinity;public uint PriorityClass,SchedulingClass;}
+ [StructLayout(LayoutKind.Sequential)]struct IoCounters{public ulong ReadOperations,WriteOperations,OtherOperations,ReadTransfer,WriteTransfer,OtherTransfer;}
+ [StructLayout(LayoutKind.Sequential)]struct ExtendedLimits{public BasicLimits Basic;public IoCounters Io;public UIntPtr ProcessMemoryLimit,JobMemoryLimit,PeakProcessMemoryUsed,PeakJobMemoryUsed;}
+ const int ExtendedLimitInformation=9;const uint KillOnJobClose=0x2000;
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern IntPtr CreateJobObject(IntPtr security,string? name);
+ [DllImport("kernel32.dll")]static extern bool SetInformationJobObject(IntPtr job,int kind,ref ExtendedLimits info,int size);
+ [DllImport("kernel32.dll")]static extern bool AssignProcessToJobObject(IntPtr job,IntPtr process);
+ [DllImport("kernel32.dll")]static extern bool CloseHandle(IntPtr handle);
+ void Bind(Process process)
+ {
+  try
+  {
+   if(job==IntPtr.Zero)
+   {
+    var made=CreateJobObject(IntPtr.Zero,null);if(made==IntPtr.Zero)return;
+    var limits=new ExtendedLimits();limits.Basic.LimitFlags=KillOnJobClose;
+    if(!SetInformationJobObject(made,ExtendedLimitInformation,ref limits,Marshal.SizeOf<ExtendedLimits>())){CloseHandle(made);return;}
+    job=made;
+   }
+   Bound=AssignProcessToJobObject(job,process.Handle);
+  }
+  catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+ }
  internal static string NormalizePattern(string value)=>value.Trim().ToUpperInvariant() switch
  {
   "NM" or "NORMAL"=>"NORMAL",
@@ -43,7 +123,7 @@ class SteamPresence:IDisposable
   "SC"=>"SC",
   _=>""
  };
- public void Dispose(){if(initialized){try{Export<VoidCall>("SteamAPI_Shutdown")();}catch{}initialized=false;}}
+ public void Dispose(){Stop();if(job!=IntPtr.Zero){CloseHandle(job);job=IntPtr.Zero;}}
 }
 static class SteamSongs
 {

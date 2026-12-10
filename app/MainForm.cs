@@ -27,7 +27,7 @@ partial class MainForm:AppWindow
  optionsPath=preferencesPath??UserFiles.At("preferences.json");
   {
    // 설정 파일이 없을 때 정해진 테마(새로 설치했으면 다크, 쓰던 사람이면 라이트. UserOptions.Load)는 바로 적어 둔다. 기록 파일이 생긴 뒤에 켜도 같은 테마로 뜨게
-   bool first=!File.Exists(optionsPath);var options=UserOptions.Load(optionsPath);keptFullscreen=options.Fullscreen;savedSender=options.Sender;scoreImagesOption.Checked=options.DiagnosticImages;Theme.Dark=options.Dark;
+   bool first=!File.Exists(optionsPath);var options=UserOptions.Load(optionsPath);keptFullscreen=options.Fullscreen;savedSender=options.Sender;resultKeyChoice=options.ResultKey;banKeyChoice=options.BanKey;scoreImagesOption.Checked=options.DiagnosticImages;Theme.Dark=options.Dark;
    // 앱 표시 크기의 숫자도 처음 정해진 값을 바로 적어 둔다(그 뒤에 Windows 배율이 바뀌어도 이 값이 남는다). 이 프로그램이 뜰 때 정한 값(Theme.Chosen)이다
    scaleChoice.Items.AddRange(Theme.Steps.Select(step=>(object)$"{step}%").ToArray());scaleChoice.SelectedIndex=Math.Max(0,Array.IndexOf(Theme.Steps,Theme.Chosen));
    if(first||options.Scale!=Theme.Chosen)try{(options with{Scale=Theme.Chosen,Small=Theme.Chosen==100}).Save(optionsPath);}catch(IOException){}catch(UnauthorizedAccessException){}
@@ -89,21 +89,30 @@ partial class MainForm:AppWindow
   Group("기록");
   Row("기록 프로필",profiles,Button("새로",()=>ProfileAction(false)),Button("복사",()=>ProfileAction(true)),Button("이름 변경",()=>{EnsureProfileFree();var name=NameDialog.Ask(this,"프로필 이름 변경","새 이름",store.Active.Name,"변경");if(name!=null){EnsureProfileFree();store.Rename(name);RefreshProfiles();}}),Button("삭제",()=>{EnsureProfileFree();if(ProfileDeleteDialog.Ask(this,store.Active.Name,store.Active.Plays.Count)){EnsureProfileFree();store.Delete();RefreshProfiles();}}));
   var register=Button("등록",()=>Action(2));register.Tag="primary";registerButton=register;
-  Row("등록",register,Button("직전 저장 되돌리기",UndoLast));
+  // '리절트 등록'은 그 단축키(Action 7)와 같다. 등록 단추와 같은 때에 막힌다(RefreshState)
+  resultButton=Button(Hotkeys.ResultName,()=>Action(7));
+  Row("등록",register,resultButton,Button("직전 저장 되돌리기",UndoLast));
   Row("기록 관리",Button("등록한 기록 보기",BrowseRecords),Button("수동 기록 설정",ManageRecord));
   // '컬렉션 가져오기'는 이 줄의 왼쪽에 강조색 테두리·옅은 바탕·굵은 글자로 둔다
   var collect=Button("컬렉션 가져오기",ImportCollection);collect.Tag="default";collect.Font=Theme.Px(AppFonts.Ui,9.75f,FontStyle.Bold);collectButton=collect;
   Row("가져오기",collect,Button("V아카이브 가져오기",ImportArchive));
   Group("오버레이와 설정");
   var address=new InputBox(InputWidth,OverlayUrl,0,27);address.Box.ReadOnly=true;address.Box.AccessibleName="OBS 브라우저 주소";
-  Row("OBS 브라우저",Stretch(address,Button("오버레이 팝업",OpenOverlayPopup)));
+  var popup=Button("오버레이 팝업",OpenOverlayPopup);
+  Row("OBS 브라우저",Stretch(address,popup));
+  // 밴 화면 하드·맥스의 OBS 주소(MainForm.Ban.cs). 오른쪽 이름 칸은 '오버레이 팝업'과 같은 너비로 둔다: 두 주소 칸의 너비가 같다
+  var banAddress=new InputBox(InputWidth,OverlayUrl+"ban",0,27);banAddress.Box.ReadOnly=true;banAddress.Box.AccessibleName="밴 화면 OBS 주소";banAddressBox=banAddress;
+  var banName=new Label(){Text="밴 화면",AutoSize=true,Tag="dim",UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft,MinimumSize=new(popup.PreferredSize.Width,0)};
+  popup.SizeChanged+=(_,_)=>banName.MinimumSize=new(popup.Width,0);
+  Row("",Stretch(banAddress,banName));
   // 투컴: 허용을 켜면 원컴 주소 아래에 송출 PC용 주소 줄과 안내가 생기고 아래의 줄들이 그만큼 내려간다(MainForm.Sender.cs)
   PrepareSender(savedSender,InputWidth);
-  Row("송출 PC용 주소",Stretch(senderAddress,senderCopy,senderStatus,senderHelp));senderRow=into.Controls[into.Controls.Count-1];
+  // 주소 줄은 [가린 주소][복사][밴 화면 복사]. 상태와 '연결이 안 될 때'는 아래 허용 줄의 '연결 선택…' 옆, 안내는 그 아래
+  Row("송출 PC용 주소",Stretch(senderAddress,senderCopy,senderBanCopy));senderRow=into.Controls[into.Controls.Count-1];
+  Row("",senderAllow,senderPick,senderStatus,senderHelp);
   senderNotes.Margin=new(NameWidth+7,0,0,2);into.Controls.Add(senderNotes);
-  Row("",senderAllow,senderPick);
   ShowSender();
-  Row("설정",Button("단축키 설정",()=>{using var d=new HotkeyDialog(hotkeys.Items.Count==5?hotkeys.Items:Hotkeys.Defaults(),ApplyHotkeys);d.ShowDialog(this);}),Button("오버레이 디자인 설정",EditAppearance),showCurrent);
+  Row("설정",Button("단축키 설정",OpenHotkeys),Button("오버레이 디자인 설정",EditAppearance),showCurrent);
   Row("진단 기록",Button("진단 기록 폴더 열기",()=>{try{OpenDiagnostics();}catch(UnauthorizedAccessException){throw new Exception(NoDiagnosticsAccess);}}),scoreImagesOption,imagesHelp);
   {
    imagesHelpBox.Margin=new(NameWidth+7,2,0,6);imagesHelpBox.Padding=new(11,8,11,9);imagesHelpBox.Visible=false;
@@ -159,10 +168,10 @@ partial class MainForm:AppWindow
    if(wide>area.Width-frameWidth||tall>area.Height-frameHeight)ClientSize=new(Math.Min(wide,area.Width-frameWidth),Math.Min(tall,area.Height-frameHeight));
   };
   profiles.SelectedIndexChanged+=(_,_)=>{if(!syncing&&profiles.SelectedItem is PlayProfile p)Safe(()=>{try{EnsureProfileFree();store.Select(p.Id);}catch{RefreshProfiles();throw;}RefreshState();});};   // 전환이 막혔거나 전환의 저장이 실패하면 고르는 칸을 실제 프로필로 되돌린다(보이는 프로필과 기록이 들어가는 프로필이 달라지지 않게)
-  scoreImagesOption.CheckedChanged+=(_,_)=>Safe(()=>SaveOptions());scaleChoice.SelectedIndexChanged+=(_,_)=>{if(!scaleReverting)Safe(PickScale);};showCurrent.CheckedChanged+=(_,_)=>RefreshState();gear.SelectedIndexChanged+=(_,_)=>{epoch++;if(session.Pending==null){EndScorePlay("기어 위치 변경");ResetRecognition();}RefreshState();};windows.SelectedIndexChanged+=(_,_)=>{epoch++;if(session.Pending==null){EndScorePlay("게임 창 변경");ResetRecognition();}};
-  RefreshProfiles();RefreshWindows();LoadAppearance();try{hotkeys.Set(initialHotkeys??(File.Exists(UserFiles.At("hotkeys.json"))?JsonSerializer.Deserialize<List<Hotkey>>(File.ReadAllText(UserFiles.At("hotkeys.json")))!:Hotkeys.Defaults()));}catch(Exception e){status.Text=e is HotkeyTaken?e.Message+" 지금은 단축키가 모두 꺼져 있습니다.":e.Message;}
+  scoreImagesOption.CheckedChanged+=(_,_)=>Safe(()=>SaveOptions());scaleChoice.SelectedIndexChanged+=(_,_)=>{if(!scaleReverting)Safe(PickScale);};showCurrent.CheckedChanged+=(_,_)=>RefreshState();gear.SelectedIndexChanged+=(_,_)=>{epoch++;if(session.Pending==null){EndScorePlay("기어 위치 변경");ResetRecognition();}RefreshState();};windows.SelectedIndexChanged+=(_,_)=>{if(!listing)WindowChanged();};
+  RefreshProfiles();RefreshWindows();StartFollowingGame();LoadAppearance();try{hotkeys.Set(initialHotkeys??(File.Exists(UserFiles.At("hotkeys.json"))?JsonSerializer.Deserialize<List<Hotkey>>(File.ReadAllText(UserFiles.At("hotkeys.json")))!:Hotkeys.Defaults()));}catch(Exception e){status.Text=e is HotkeyTaken?e.Message+" 지금은 단축키가 모두 꺼져 있습니다.":e.Message;}if(initialHotkeys==null){hotkeys.SetResult(ResultKeyWanted(resultKeyChoice));hotkeys.SetBan(BanKeyWanted(banKeyChoice));}
 
-  captureTimer.Tick+=async(_,_)=>await CaptureTick();timer.Tick+=async(_,_)=>{TraceFirstScore();await Tick();};FormClosed+=(_,_)=>{StopSender();StopMotion();alertTimer?.Dispose();epoch++;session.Running=false;timer.Stop();captureTimer.Stop();recordsDialog?.Dispose();hotkeys.Dispose();server.Dispose();recognition.Dispose();steam.Dispose();audio?.Dispose();picture.Image?.Dispose();scorePicture.Image?.Dispose();latestFrame?.Dispose();CancelAnalysis();scoreLink.Dispose();captureTimer.Dispose();helpTip.Dispose();};RefreshState();
+  captureTimer.Tick+=async(_,_)=>await CaptureTick();captureTimer.Tick+=(_,_)=>PollBan();timer.Tick+=async(_,_)=>{TraceFirstScore();await Tick();};FormClosed+=(_,_)=>{EndBan("닫기");banSheet?.Dispose();StopSender();StopMotion();alertTimer?.Dispose();epoch++;session.Running=false;timer.Stop();captureTimer.Stop();recordsDialog?.Dispose();hotkeys.Dispose();server.Dispose();recognition.Dispose();steam.Dispose();audio?.Dispose();picture.Image?.Dispose();scorePicture.Image?.Dispose();latestFrame?.Dispose();CancelAnalysis();scoreLink.Dispose();captureTimer.Dispose();helpTip.Dispose();};RefreshState();
   Shown+=(_,_)=>BeginInvoke(StartUpdateFeatures);
   // 첫 전환이 알릴 것(옛 자리의 기록이 달라졌다)을 주 화면이 뜬 뒤에 한 번 보여 준다. 사용자가 본 뒤에야 "알렸음"으로 적는다(그 전에 켜지지 못하면 다음에 다시 알린다)
   Shown+=(_,_)=>BeginInvoke(()=>{if(UserFiles.Pending is {Notice:{} notice} pending){UserFiles.Pending=pending with{Notice=null};GuideDialog.Show(this,StartGuides.Records(notice));UserFiles.Shown(AppContext.BaseDirectory,pending.NoticeKey);}});
@@ -185,9 +194,11 @@ partial class MainForm:AppWindow
  string hotkeysPath=UserFiles.At("hotkeys.json");   // 개발용 검사가 다른 파일로 바꿔 본다
  protected override void WndProc(ref Message m){if(m.Msg==0x0312){int id=m.WParam.ToInt32()-100;Safe(()=>Action(id,true));}base.WndProc(ref m);}
  void Action(int i,bool fromHotkey=false){if(updating||collecting)return;   // 업데이트를 시작한 뒤와 컬렉션 가져오기 창이 떠 있는 동안에는 단축키로 들어오는 조작을 받지 않는다(알림도 없다)
-  if(i==4){if(session.Pending!=null)Decide(true);return;}if(i==5){if(activeRegistration!=null){CancelAnalysis();RefreshState();}else if(session.Pending!=null)Decide(false);return;}if(activeRegistration!=null)throw new Exception("점수 확인이 끝나거나 취소한 뒤에 다시 시도해 주세요.");if(session.Pending!=null)throw new Exception("저장 확인에서 ‘저장’이나 ‘취소’를 먼저 눌러 주세요.");switch(i){case 2:RequestRegistration();break;case 6:StartDetection();break;case 3:RestartDetection();break;}RefreshState();}
+  if(i==8){ToggleBan();return;}   // 밴 점수표: 기록을 바꾸지 않는다. 점수를 확인하는 중이나 저장 확인이 떠 있을 때도 받는다
+  if(i is 2 or 7&&ResultFailing)EndResult();   // 리절트 실패 안내(3초)만 떠 있으면 안내를 걷고 이 키를 받는다
+  if(i==4){if(session.Pending!=null)Decide(true);return;}if(i==5){if(Checking){CancelAnalysis();RefreshState();}else if(session.Pending!=null)Decide(false);return;}if(i==2&&activeResult is {Failed:false}&&activeRegistration==null&&session.Pending==null){SwitchToScore();RefreshState();return;}if(Checking)throw new Exception("점수 확인이 끝나거나 취소한 뒤에 다시 시도해 주세요.");if(session.Pending!=null)throw new Exception("저장 확인에서 ‘저장’이나 ‘취소’를 먼저 눌러 주세요.");switch(i){case 2:EnsureScoreRegistrable();RequestRegistration();break;case 7:RequestResult();break;case 6:StartDetection();break;case 3:RestartDetection();break;}RefreshState();}
  void RestartDetection(){finishedKey=registeredSteamKey=null;EndScorePlay("새로 감지하기");ResetRecognition();session.Running=true;UpdateScoreStatus();epoch++;timer.Start();captureTimer.Start();status.Text="새로 감지하고 있습니다.";}   // 꺼져 있다가 켜면 SCORE 줄의 '탐색 대기'를 바로 고친다
- void ResetRecognition(){latestFrame?.Dispose();latestFrame=null;latestFrameAt=0;latestFrameKey=null;scorePicture.Image?.Dispose();scorePicture.Image=null;drawnArea=null;UpdateScoreStatus();lastHudRate=null;rateSource=RateSource.Unknown;audio?.Dispose();audio=null;steamChart=null;resolvedSong=null;audioAttempt=0;judgeGate.Reset();recognition.ResetContext();session.Next();}
+ void ResetRecognition(){songEnded=false;ClosePlay();latestFrame?.Dispose();latestFrame=null;latestFrameAt=0;latestFrameKey=null;scorePicture.Image?.Dispose();scorePicture.Image=null;drawnArea=null;UpdateScoreStatus();lastHudRate=null;rateSource=RateSource.Unknown;audio?.Dispose();audio=null;steamChart=null;resolvedSong=null;audioAttempt=0;judgeGate.Reset();recognition.ResetContext();session.Next();}
  internal static Bitmap CaptureFrame(IntPtr handle,out Size size){if(IsIconic(handle)||!GetClientRect(handle,out var r)||r.Right<100||r.Bottom<100)throw new Exception(NoGameScreen);size=new(r.Right,r.Bottom);var pt=new Pt();ClientToScreen(handle,ref pt);var raw=new Bitmap(r.Right,r.Bottom);
   try{using(var g=Graphics.FromImage(raw))g.CopyFromScreen(pt.X,pt.Y,0,0,raw.Size);
    if(raw.Width==1920&&raw.Height==1080)return raw;
@@ -196,7 +207,7 @@ partial class MainForm:AppWindow
  void StartDetection(){if(session.Pending!=null)throw new Exception("저장 확인에서 ‘저장’이나 ‘취소’를 먼저 눌러 주세요.");if(session.Running)return;session.Running=true;finishedKey=registeredSteamKey=null;epoch++;EndScorePlay("감지 시작");ResetRecognition();timer.Start();captureTimer.Start();RefreshState();TraceGame();}
  decimal? HeldHudRate()=>rateSource==RateSource.Hud&&lastHudRate?.ChartKey==session.Locked?.Key?lastHudRate?.Value:null;
  protected virtual SteamSnapshot ReadSteamSnapshot()=>steam.Read();
- protected virtual Task<ScreenReading> ReadRegistration(string mode)=>ReadScreen(mode);
+ protected virtual Task<ScreenReading> ReadDetection(string mode)=>ReadScreen(mode);   // 곡 감지 흐름(Tick)이 게임 화면을 읽는다(검사가 읽은 결과를 바꿔 넣는다)
  protected virtual Bitmap CaptureGameFrame(IntPtr handle){var frame=CaptureFrame(handle,out var size);Interlocked.Exchange(ref captureSize,((long)size.Width<<32)|(uint)size.Height);return frame;}
  async Task<ScreenReading> ReadScreen(string mode){if(windows.SelectedItem is not WindowItem window)throw new Exception(NoGameScreen);int gearIndex=GearIndex;long capturedAt=0;bool cached=latestFrame!=null&&latestFrameKey==steamChart?.Key&&Stopwatch.GetElapsedTime(latestFrameAt).TotalSeconds<.4;capturedAt=cached?latestFrameAt:Stopwatch.GetTimestamp();using var frame=cached?(Bitmap)latestFrame!.Clone():await Task.Run(()=>CaptureGameFrame(window.Handle));if(IsDisposed||Disposing)throw new OperationCanceledException();if(ShouldUpdatePreview()){var previewSize=picture.ClientSize;var preview=await Task.Run(()=>MakePreview(frame,previewSize));SetPreview(preview);}bool scoreLocated=ScoreLocated;
  var reading=await Task.Run(async()=>{
@@ -215,13 +226,13 @@ partial class MainForm:AppWindow
  }
  // 상태 줄에 띄우는 조작 오류의 글
  internal const string NoGameScreen="게임 화면을 확인할 수 없습니다. 선택한 게임 창이 열려 있고 화면에 보이는지 확인해 주세요.",NoDiagnosticsAccess="진단 기록 폴더를 열 권한이 없습니다. 폴더에 접근할 권한을 확인해 주세요.";
- void Decide(bool yes){try{if(session.Pending==null)return;if(yes){var old=session.Pending!;var done=session.Confirm(store);string result=done.Text;decimal? previous=done.Previous is {} before?ScoreValue.Rate(before.Score):null;finishedKey=old.Chart.Key;registeredSteamKey=old.SteamKey??steamChart?.Key;registeredPlaySerial=pendingPlaySerial;savedChart=old.Chart;savedAccuracy=old.Accuracy;eventEnded=false;audio?.Dispose();audio=null;lastEvent=new{id=++eventId,text=result,song=OverlayText.Title(catalog,catalog.Songs.Single(s=>s.Id==old.Chart.SongId)),button=old.Chart.Button,pattern=old.Chart.Pattern,judge=old.Chart.Judge,value=old.Accuracy,score=done.Play.Score,previous,previousScore=done.Previous?.Score,kind=done.Kind,at=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()};epoch++;status.Text=result;}else{session.Cancel();status.Text="등록 취소";}RefreshState();}catch(RecordFileChangedException e){Alert(e.Message);}catch(Exception e){int cut=e.Message.IndexOf("\n\n",StringComparison.Ordinal);status.Text="저장 실패: "+(cut<0?e.Message:e.Message[..cut]);}}   // 빈 줄 뒤(보관하려던 파일의 경로 등)는 상태 줄에 적지 않는다
+ void Decide(bool yes){try{if(session.Pending==null)return;if(yes){var old=session.Pending!;var done=session.Confirm(store);string result=done.Text;decimal? previous=done.Previous is {} before?ScoreValue.Rate(before.Score):null;if(!PendingPlayEnded(old)){finishedKey=old.Chart.Key;registeredSteamKey=old.SteamKey??steamChart?.Key;registeredPlaySerial=pendingPlaySerial;audio?.Dispose();audio=null;}MarkPlaySaved(old);savedChart=old.Chart;savedAccuracy=old.Accuracy;eventEnded=false;lastEvent=new{id=++eventId,text=result,song=OverlayText.Title(catalog,catalog.Songs.Single(s=>s.Id==old.Chart.SongId)),button=old.Chart.Button,pattern=old.Chart.Pattern,judge=old.Chart.Judge,value=old.Accuracy,score=done.Play.Score,previous,previousScore=done.Previous?.Score,kind=done.Kind,at=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()};epoch++;status.Text=result;}else{session.Cancel();status.Text="등록 취소";}RefreshState();}catch(RecordFileChangedException e){Alert(e.Message);}catch(Exception e){int cut=e.Message.IndexOf("\n\n",StringComparison.Ordinal);status.Text="저장 실패: "+(cut<0?e.Message:e.Message[..cut]);}}   // 빈 줄 뒤(보관하려던 파일의 경로 등)는 상태 줄에 적지 않는다
  void CancelPending(){CancelAnalysis();session.Cancel();}
  string Describe(Selection c){var song=catalog.Songs.Single(s=>s.Id==c.SongId);return $"{song.Name} ({song.Artist}) · {c.Button}B · {c.Pattern} · {c.Judge}판정";}
  void SyncSelection(Selection c){displayedSelection=c;cardChart=c;var song=catalog.Songs.Single(s=>s.Id==c.SongId);ShowSong(song,$"{c.Button}B",c.Pattern,c.Judge+"판정");}
- void RefreshState(){bool blocked=activeRegistration!=null||session.Pending!=null;gear.Enabled=windows.Enabled=profiles.Enabled=!blocked;
-  // 점수를 확인하거나 저장 확인을 기다리는 동안에는 프로필 줄과 등록 단추를 누를 수 없게 보인다(눌러도 막히던 것을 보이는 것과 맞춘다). 기록 목록 창이 떠 있는 동안에도 프로필 줄은 막힌다
-  if(profiles.Parent is {} profileRow&&profileRow.Enabled!=(!blocked&&!recordsVisible))profileRow.Enabled=!blocked&&!recordsVisible;if(registerButton is {} register&&register.Enabled==blocked)register.Enabled=!blocked;
+ void RefreshState(){bool blocked=Checking||session.Pending!=null;gear.Enabled=windows.Enabled=profiles.Enabled=!blocked;
+  // 점수를 확인하거나 저장 확인을 기다리는 동안에는 프로필 줄과 등록·리절트 등록 단추를 누를 수 없게 보인다(눌러도 막히던 것을 보이는 것과 맞춘다). 기록 목록 창이 떠 있는 동안에도 프로필 줄은 막힌다. 리절트 실패 안내(3초)만 떠 있을 때는 두 단추를 누를 수 있다(ResultFailing)
+  if(profiles.Parent is {} profileRow&&profileRow.Enabled!=(!blocked&&!recordsVisible))profileRow.Enabled=!blocked&&!recordsVisible;bool press=!blocked||ResultFailing;if(registerButton is {} register&&register.Enabled!=press)register.Enabled=press;if(resultButton is {} reader&&reader.Enabled!=press)reader.Enabled=press;
   // 게임 창의 목록을 다시 읽으면 창 선택이 바뀐 것으로 처리돼 진행 중인 등록 요청이 버려진다. 그동안에는 그 단추도 막는다
   if(refreshButton is {} listing&&listing.Enabled==blocked)listing.Enabled=!blocked;
   var c=session.Locked??session.Candidate;
@@ -267,7 +278,7 @@ partial class MainForm:AppWindow
  void ImportCollection()
  {
   if(collecting||importing)return;
-  if(activeRegistration!=null||session.Pending!=null)throw new Exception(CollectionWhilePending);   // 이것을 먼저 본다: 감지를 멈추면 저장 확인도 취소된다
+  if(Checking||session.Pending!=null)throw new Exception(CollectionWhilePending);   // 이것을 먼저 본다: 감지를 멈추면 저장 확인도 취소된다
   if(session.Running)throw new Exception(CollectionWhileDetecting);
   collecting=true;
   try
@@ -299,15 +310,16 @@ partial class MainForm:AppWindow
  [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowTextLength(IntPtr h);[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,System.Text.StringBuilder text,int max);
  internal static Dictionary<int,IntPtr> MainWindows(){var found=new Dictionary<int,IntPtr>();EnumWindows((h,_)=>{if(GetWindow(h,4)==IntPtr.Zero&&IsWindowVisible(h)){GetWindowThreadProcessId(h,out uint process);found.TryAdd((int)process,h);}return true;},IntPtr.Zero);return found;}
  internal static string WindowTitle(IntPtr h){int length=GetWindowTextLength(h);if(length<=0)return"";var text=new System.Text.StringBuilder(length+1);GetWindowText(h,text,text.Capacity);return text.ToString();}
- void RefreshWindows(){windows.Items.Clear();int best=-1;var main=MainWindows();foreach(var process in Process.GetProcesses())try{using(process){if(process.Id==Environment.ProcessId||!main.TryGetValue(process.Id,out var handle))continue;int index=windows.Items.Add(new WindowItem(handle,WindowTitle(handle)));if(process.ProcessName.Equals("DJMAX RESPECT V",StringComparison.OrdinalIgnoreCase))best=index;}}catch{}if(windows.Items.Count>0)windows.SelectedIndex=best>=0?best:0;}
+ void RefreshWindows(){int game=0;try{game=FindGameProcess();}catch{}ListWindows(game);}   // 켤 때와 '목록 갱신': 게임의 창이 있으면 그것을, 없으면 첫 창을 고른다. 게임이 뒤에 켜지면 따라가기가 바꾼다(MainForm.GameWindow.cs)
  static Bitmap Normalize(Bitmap raw){var b=new Bitmap(1920,1080);using var g=Graphics.FromImage(b);g.DrawImage(raw,0,0,1920,1080);return b;}
  static Bitmap MakePreview(Bitmap source,Size size){var image=new Bitmap(Math.Max(1,size.Width),Math.Max(1,size.Height));using var graphics=Graphics.FromImage(image);graphics.DrawImage(source,new Rectangle(Point.Empty,image.Size));return image;}
  bool ShouldUpdatePreview()=>!recordsVisible&&!IsDisposed&&!Disposing&&Visible&&WindowState!=FormWindowState.Minimized&&picture.Visible&&picture.Parent!=null&&OnScreen(picture);
  void SetPreview(Bitmap image){if(!ShouldUpdatePreview()){image.Dispose();return;}var old=picture.Image;picture.Image=image;old?.Dispose();}
  void ShowImage(Bitmap b){if(recordsVisible)return;SetPreview(MakePreview(b,picture.ClientSize));}
  // 여기서 적는 상태 글은 감지 흐름의 것이라 Detected 로 적는다(조작 오류가 떠 있는 몇 초 동안에는 덮지 않는다)
- async Task Tick(){if(busy||activeRegistration!=null||!session.Running)return;busy=true;int captureEpoch=epoch;try{
-  var snapshot=ReadSteamSnapshot();if(session.Pending!=null)return;
+ async Task Tick(){if(busy||!session.Running)return;busy=true;int captureEpoch=epoch;try{
+  var snapshot=ReadSteamSnapshot();SeeSteam(snapshot);if(Checking||session.Pending!=null)return;   // 점수 확인·저장 확인 중에는 곡 감지가 쉰다. 그동안에도 곡 정보를 읽어 곡이 끝난 것을 기억해 둔다(SeeSteam)
+  if(songEnded){registeredSteamKey=finishedKey=null;ResetRecognition();}   // 쉬는 동안이나 화면을 읽는 사이에 곡이 끝났다: 곡 정보가 비었을 때처럼 판정·동명곡·저장한 판을 처음부터 본다(같은 곡 키의 다음 판이 앞 판의 것을 쓰지 않게)
   if(!snapshot.Available){session.Current=HeldHudRate();judgeGate.Observe(null,0);Detected(snapshot.Detail);RefreshState();return;}
   if(snapshot.Chart==null){registeredSteamKey=finishedKey=null;if(steamChart!=null)ResetRecognition();session.Current=null;Detected(snapshot.Detail);RefreshState();return;}
   var chart=snapshot.Chart;
@@ -317,20 +329,20 @@ partial class MainForm:AppWindow
   if(resolvedSong==null){var candidates=SteamSongs.Find(catalog,chart);if(candidates.Count==0){Detected($"곡 목록에서 이 곡이나 패턴을 찾지 못했습니다: {chart.Name} {chart.Button}B {chart.Pattern}. ‘업데이트 확인’으로 새 버전이 있는지 확인해 주세요.");RefreshState();return;}
    if(audio?.Error!=null){Detected(audio.Error);RefreshState();return;}
    if(audio!=null&&audio.Seconds>=8&&now-audioAttempt>=1){audioAttempt=now;var clip=audio.Snapshot();try{
-    var cached=new Dictionary<string,float[][]>(audioReferences);var analysis=await Task.Run(()=>{var references=candidates.ToDictionary(candidate=>candidate.Id,candidate=>cached.TryGetValue(candidate.Id,out var reference)?reference:AudioIdentity.Load(Path.Combine(AppContext.BaseDirectory,"data","audio",candidate.SourceId+".bin")));return (References:references,Decision:AudioIdentity.Decide(AudioIdentity.Features(clip),references));});if(captureEpoch!=epoch)return;foreach(var pair in analysis.References)audioReferences[pair.Key]=pair.Value;var decision=analysis.Decision;
+    var cached=new Dictionary<string,float[][]>(audioReferences);var analysis=await Task.Run(()=>{var references=candidates.ToDictionary(candidate=>candidate.Id,candidate=>cached.TryGetValue(candidate.Id,out var reference)?reference:AudioIdentity.Load(Path.Combine(AppContext.BaseDirectory,"data","audio",candidate.SourceId+".bin")));return (References:references,Decision:AudioIdentity.Decide(AudioIdentity.Features(clip),references));});if(captureEpoch!=epoch||songEnded)return;foreach(var pair in analysis.References)audioReferences[pair.Key]=pair.Value;var decision=analysis.Decision;
     if(decision.SongId!=null){resolvedSong=candidates.Single(s=>s.Id==decision.SongId);ShowSteamChart(chart,resolvedSong);audio.Dispose();audio=null;}else Detected("동명곡 소리 재확인 중 · 1초마다 비교");
    }catch(Exception e){Detected("동명곡 소리 확인: "+e.Message);}}
    else Detected($"동명곡 소리 확인 중 · {audio?.Seconds??0:F1}/8초");
   }
-  var reading=await ReadScreen(chart.Mode);if(captureEpoch!=epoch||activeRegistration!=null)return;
+  var reading=await ReadDetection(chart.Mode);if(captureEpoch!=epoch||Checking||session.Pending!=null||songEnded)return;   // 읽는 사이 저장 확인이 열렸거나 곡이 끝났으면 이 화면으로 판을 적지 않는다(끝난 판을 다음 판의 번호로 되살리지 않게. 다음 Tick 이 처음부터 본다)
   bool sourceChanged=reading.Source!=RateSource.Unknown&&rateSource!=RateSource.Unknown&&reading.Source!=rateSource;
   bool hudJudgeChanged=reading.Source==RateSource.Hud&&reading.Judge!=null&&judgeGate.Confirmed!=null&&reading.Judge!=judgeGate.Confirmed;
-  if(sourceChanged||hudJudgeChanged){if(sourceChanged)EndScorePlay("RATE 출처 변경");lastHudRate=null;judgeGate.Reset();session.Next();}
+  if(sourceChanged||hudJudgeChanged){if(sourceChanged)EndScorePlay("RATE 출처 변경",keepPlay:true);lastHudRate=null;judgeGate.Reset();session.Next();}
   if(reading.Source!=RateSource.Unknown)rateSource=reading.Source;
   string? judge=judgeGate.Observe(reading.Judge,Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency);
   if(resolvedSong!=null&&judge!=null){
    var selected=new Selection(resolvedSong.Id,chart.Button,chart.Pattern,judge,0);
-   session.Detect(selected);SyncSelection(selected);
+   session.Detect(selected);NotePlay(selected,chart);SyncSelection(selected);
    if(reading.Source==RateSource.Hud&&reading.Rate is decimal valid)
     lastHudRate=new(selected.Key,valid,reading.CapturedAt);
    session.Current=reading.Rate??HeldHudRate();Detected(reading.Detail);

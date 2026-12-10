@@ -59,7 +59,7 @@ sealed class CollectionWindow:CompactDialog
  public const int ReviewWidth=ReviewColumns.Table;
  public const string Title="컬렉션 가져오기";
  /// <summary>Finished 는 개발용 요약(기록 저장소가 없거나 확인할 것이 있을 때), Complete 는 전곡 읽기 완료, Nothing 은 '변경할 기록이 없습니다.'</summary>
- public enum Stage{Ready,Climbing,Reading,Stopped,TooMany,Finished,Complete,Nothing,Review}
+ public enum Stage{Ready,Climbing,Reading,Stopped,TooMany,Finished,Complete,Nothing,Review,Missing}
  /// <summary>지금의 단계(창이 뜨기 전에도 맞다. 컨트롤의 Visible 은 창이 뜨기 전에 늘 거짓이라 따로 둔다)</summary>
  public Stage Now{get;private set;}=Stage.Ready;
  /// <summary>끝까지 읽었다(Done). 받는 쪽이 결과를 쓴다</summary>
@@ -104,6 +104,12 @@ sealed class CollectionWindow:CompactDialog
  // 판독 검수
  CollectionReview? review;readonly ReviewHead reviewHead;readonly FlowLayoutPanel reviewRows;readonly WordLabel reviewProtect,reviewNotFound,reviewShaky;readonly Label reviewStatus;readonly Button reviewConfirm;
  readonly List<ReviewLine> lines=new();
+ // 가져올 범위(시작 대기에서 고른다: 전체 가져오기 / 팩 선택)와, 팩 선택으로 읽은 뒤의 '선택한 팩 목록에 없던 곡' 검수
+ readonly ThemedCombo scopeKind,scopePack;readonly WordLabel readyBig;readonly KeyCap readyCap;readonly FlowLayoutPanel readyPath;readonly List<Label> pathMarks=new();readonly SectionHeader finishedHead,doneHead,nothingHead;bool packShown;
+ /// <summary>마지막으로 시작한(또는 끝난) 읽기의 범위. 전체 가져오기는 null</summary>
+ CollectionScope? scope;
+ CollectionMissing? missing;CollectionOutcome? missingBase;readonly SectionHeader missingTitle;readonly FlowLayoutPanel missingRows;readonly Label missingStatus;readonly List<MissingCard> cards=new();Button? backFromMissing;
+ internal const string ScopeAll="전체 가져오기",ScopePack="팩 선택",ReadyAll="게임에서 ALL 목록을 열어 주세요.",ReadyPack="게임에서 아래 카테고리의 목록을 열어 주세요.";
  /// <summary>펼친 목록: -1 없음, 0~3 삭제 항목(DoneKind), 4 추가·갱신할 점수</summary>
  int openList=-1;const int AddsList=4;
 
@@ -118,13 +124,21 @@ sealed class CollectionWindow:CompactDialog
   {
    var col=Column();col.Controls.Add(Head("시작 대기"));
    readyReason=new WordLabel("",ContentWidth,9.75f,"bad"){Margin=new(0,10,0,0)};col.Controls.Add(readyReason);readyReason.Visible=false;
-   col.Controls.Add(Big("게임에서 ALL 목록을 열어 주세요.",10));
-   var path=new FlowLayoutPanel(){AutoSize=true,WrapContents=false,Margin=new(0,10,0,0)};
+   // 가져올 범위. 둘 다 처음에 만들고 팩 고르기는 '팩 선택'일 때만 보인다. 팩의 차례는 게임의 카테고리 차례다(CollectionPacks)
+   var pick=new FlowLayoutPanel(){AutoSize=true,WrapContents=false,Margin=new(0,10,0,0)};
+   scopeKind=new ThemedCombo(){DropDownStyle=ComboBoxStyle.DropDownList,Width=150,Roomy=true,AccessibleName="가져올 범위",Margin=Padding.Empty};scopeKind.Items.AddRange(new object[]{ScopeAll,ScopePack});
+   scopePack=new ThemedCombo(){DropDownStyle=ComboBoxStyle.DropDownList,Width=200,Roomy=true,AccessibleName="가져올 팩",Margin=new(8,0,0,0)};foreach(var pack in CollectionPacks.All)scopePack.Items.Add(pack);   // 펼친 목록의 높이는 Windows 에 맡긴다: 27개가 한 번에 보이고, 위아래 어느 쪽에도 다 들어가지 않으면 상자를 덮고 작업 영역 안에 놓인다(창 검사가 잰다)
+   scopeKind.SelectedIndex=0;scopePack.SelectedIndex=0;scopePack.Visible=false;
+   scopeKind.SelectedIndexChanged+=(_,_)=>ScopeChanged();scopePack.SelectedIndexChanged+=(_,_)=>ScopeChanged();
+   pick.Controls.Add(scopeKind);pick.Controls.Add(scopePack);col.Controls.Add(pick);
+   readyBig=Big(ReadyAll,12);col.Controls.Add(readyBig);
+   var path=new FlowLayoutPanel(){AutoSize=true,WrapContents=false,Margin=new(0,10,0,0)};readyPath=path;
    string[] steps={"COLLECTION","PLAY INFO","MUSIC DATA"};
-   foreach(string step in steps){path.Controls.Add(PathWord(step));path.Controls.Add(PathMark());}
-   var all=new KeyCap("ALL",9.5f){Margin=new(2,0,0,0)};path.Controls.Add(all);
+   foreach(string step in steps){path.Controls.Add(PathWord(step));var mark=PathMark();pathMarks.Add(mark);path.Controls.Add(mark);}
+   readyCap=new KeyCap("ALL",9.5f){Margin=new(2,0,0,0)};path.Controls.Add(readyCap);
    col.Controls.Add(path);
-   col.Controls.Add(Para("게임 창에서 시작 단축키를 누르면 첫 곡까지 자동으로 올라간 뒤, 마지막 곡까지 패턴별 최고 점수를 읽습니다.","dim",12));
+   col.Controls.Add(Para("Space로 상세 점수 화면을 열고, 좌우 방향키로 카테고리를 바꿉니다.","dim",10));
+   col.Controls.Add(Para("게임 창에서 시작 단축키를 누르면 첫 곡까지 자동으로 올라간 뒤, 마지막 곡까지 패턴별 최고 점수를 읽습니다.","dim",4));
    col.Controls.Add(KeyBox(12,ScanHotkeys.Start,ScanHotkeys.Stop));
    col.Controls.Add(Para("읽는 동안 다른 창으로 전환하면 가져오기가 취소됩니다.","dim",12));
    col.Controls.Add(Para("마우스 커서는 곡명과 점수표 밖에 두어 주세요.","dim",4));
@@ -174,7 +188,7 @@ sealed class CollectionWindow:CompactDialog
   }
   // ── 끝(개발용) ──
   {
-   var col=Column();col.Controls.Add(Head("전곡 읽기 완료"));
+   var col=Column();finishedHead=Head("전곡 읽기 완료");col.Controls.Add(finishedHead);
    doneLines=new WordLabel("",ContentWidth,9.75f){Margin=new(0,10,0,0)};col.Controls.Add(doneLines);
    col.Controls.Add(Para("이 검사에서는 읽기 결과만 보여 줍니다(개발용 화면). 결과는 개발용 폴더에 남습니다.","dim",10));
    var close=new Button(){Text="닫기"};close.Click+=(_,_)=>Close();
@@ -182,7 +196,7 @@ sealed class CollectionWindow:CompactDialog
   }
   // ── 전곡 읽기 완료(재확인도 이 화면) ──
   {
-   var col=Column(DoneWidth);col.Controls.Add(Head("전곡 읽기 완료",DoneWidth));
+   var col=Column(DoneWidth);doneHead=Head("전곡 읽기 완료",DoneWidth);col.Controls.Add(doneHead);
    doneBand=new NoticeBand(){Size=new(DoneWidth,54),Margin=new(0,12,0,0)};doneBand.Visible=false;col.Controls.Add(doneBand);
    doneSummary=new Label(){AutoSize=true,UseMnemonic=false,Font=Theme.Px(AppFonts.Ui,14f,FontStyle.Bold),Margin=new(0,12,0,0)};col.Controls.Add(doneSummary);
    addFold=new FoldBar("추가·갱신할 점수 보기"){Size=new(DoneWidth,36),Margin=new(0,10,0,0)};col.Controls.Add(addFold);
@@ -218,11 +232,23 @@ sealed class CollectionWindow:CompactDialog
   }
   // ── 변경할 기록이 없음 ──
   {
-   var col=Column();col.Controls.Add(Head("전곡 읽기 완료"));
+   var col=Column();nothingHead=Head("전곡 읽기 완료");col.Controls.Add(nothingHead);
    col.Controls.Add(Big("변경할 기록이 없습니다.",10));
    var close=new Button(){Text="닫기"};close.Click+=(_,_)=>Close();
    backFromNothing=new Button(){Text="검수로 돌아가기"};backFromNothing.Click+=(_,_)=>BackToReview();
    AddWithBack(Stage.Nothing,col,ContentWidth,backFromNothing,close);
+  }
+  // ── 선택한 팩 목록에 없던 곡(팩 선택으로 읽었고 그런 곡이 있을 때만. 판독 검수 다음) ──
+  {
+   var col=Column(ReviewWidth);missingTitle=Head("선택한 팩 목록에 없던 곡",ReviewWidth);col.Controls.Add(missingTitle);
+   col.Controls.Add(new WordLabel("게임 목록에 나오지 않았지만 LR에 노말판정 기록이 있는 곡입니다. 곡마다 기록을 어떻게 할지 선택해 주세요.",ReviewWidth,9.75f,"dim"){Margin=new(0,8,0,0)});
+   col.Controls.Add(new MissingHead(){Size=new(ReviewWidth,36),Margin=new(0,12,0,0)});
+   missingRows=new FlowLayoutPanel(){FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Size=new(ReviewWidth,160),Margin=Padding.Empty};col.Controls.Add(missingRows);
+   missingStatus=new Label(){AutoSize=true,Tag="dim",UseMnemonic=false,Margin=new(0,8,0,0)};col.Controls.Add(missingStatus);
+   var confirm=new Button(){Text="확인",Tag="primary"};confirm.Click+=(_,_)=>ConfirmMissing();
+   var cancel=new Button(){Text="취소"};cancel.Click+=(_,_)=>CancelDone();
+   backFromMissing=new Button(){Text="검수로 돌아가기"};backFromMissing.Click+=(_,_)=>BackFromMissing();
+   AddWithBack(Stage.Missing,col,ReviewWidth,backFromMissing,confirm,cancel);
   }
   Show(Stage.Ready);
   FormClosing+=(_,_)=>{game?.AskStop();hotkeys?.Dispose();hotkeys=null;};
@@ -234,7 +260,8 @@ sealed class CollectionWindow:CompactDialog
  static WordLabel Big(string text,int top)=>new(text,ContentWidth,13f,"strong"){Margin=new(0,top,0,0)};
  static WordLabel Para(string text,string tone,int top)=>new(text,ContentWidth,9.75f,tone){Margin=new(0,top,0,0)};
  static Label PathWord(string text)=>new(){Text=text,AutoSize=true,UseMnemonic=false,Font=Theme.Px(AppFonts.Latin,9.5f,FontStyle.Bold),Margin=new(0,4,0,0)};
- static Label PathMark()=>new(){Text="›",AutoSize=true,Tag="dim",UseMnemonic=false,Font=Theme.Px(AppFonts.Ui,10f,FontStyle.Bold),Margin=new(6,3,6,0)};
+ const int PathGap=6,PathGapTight=0,PathGapTop=3;
+ static Label PathMark()=>new(){Text="›",AutoSize=true,Tag="dim",UseMnemonic=false,Font=Theme.Px(AppFonts.Ui,10f,FontStyle.Bold),Margin=new(PathGap,PathGapTop,PathGap,0)};
  /// <summary>옅은 상자 안에 줄마다 이름(왼쪽)과 키 모양(오른쪽 끝)</summary>
  static Control KeyBox(int top,params (string Name,string[] Keys)[] rows)=>KeyBoxes.Make(top,ContentWidth,rows);
  void Add(Stage stage,FlowLayoutPanel body,params Button[] buttons)=>Add(stage,body,ContentWidth,buttons);
@@ -258,7 +285,9 @@ sealed class CollectionWindow:CompactDialog
  {
   Now=stage;var (body,footer)=stages[stage];
   // 판독 검수를 거쳐 온 완료·변경 0건 화면에만 '검수로 돌아가기'
-  if(backFromDone!=null)backFromDone.Visible=fromReview;if(backFromNothing!=null)backFromNothing.Visible=fromReview;
+  // (목록에 없던 곡의 검수를 거쳤으면 그 화면으로 돌아간다. 그 화면에서는 판독 검수를 거쳤을 때만 판독 검수로 돌아간다)
+  bool back=fromReview||missing!=null;
+  if(backFromDone!=null)backFromDone.Visible=back;if(backFromNothing!=null)backFromNothing.Visible=back;if(backFromMissing!=null)backFromMissing.Visible=review!=null;
   foreach(var (b,f) in stages.Values.Distinct()){bool on=ReferenceEquals(b,body);b.Visible=on;f.Visible=on;}
   if(IsHandleCreated){PerformLayout();Invalidate(true);}
   Hotkeys();
@@ -273,6 +302,30 @@ sealed class CollectionWindow:CompactDialog
  }
  void ShowReason(string? reason){readyReason.Text=reason??"";readyReason.Visible=reason!=null;if(IsHandleCreated)PerformLayout();}
  internal void ShowReady(string? reason){ShowReason(reason);Show(Stage.Ready);}
+ /// <summary>시작 대기에서 고른 팩(전체 가져오기면 null)</summary>
+ CollectionPack? ChosenPack=>scopeKind.SelectedIndex==1?scopePack.SelectedItem as CollectionPack:null;
+ /// <summary>범위를 바꾸면 큰 줄과 경로 끝의 이름을 맞추고, 앞서 적은 까닭은 지운다(다른 범위의 까닭이다)</summary>
+ void ScopeChanged()
+ {
+  var pack=ChosenPack;packShown=scopeKind.SelectedIndex==1;scopePack.Visible=packShown;
+  readyBig.Text=pack==null?ReadyAll:ReadyPack;readyCap.Text=pack?.Name??"ALL";FitPath();
+  ShowReason(null);
+ }
+ /// <summary>경로 줄이 내용의 너비를 넘으면(이름이 긴 카테고리: TECHNIKA TUNE Q, V EXTENSION 5 등) '›' 양옆의 틈을 좁힌다. 창의 너비는 그대로 둔다</summary>
+ void FitPath()
+ {
+  int top=(int)Math.Round(PathGapTop*Unit);
+  foreach(int gap in new[]{PathGap,PathGapTight})
+  {
+   int side=(int)Math.Round(gap*Unit);foreach(var mark in pathMarks)mark.Margin=new(side,top,side,0);
+   if(readyPath.Controls.Cast<Control>().Sum(c=>c.Width+c.Margin.Horizontal)<=(int)Math.Round(ContentWidth*Unit))break;
+  }
+ }
+ internal ThemedCombo PackComboForTest=>scopePack;
+ internal int PathWidthForTest=>readyPath.Controls.Cast<Control>().Sum(c=>c.Width+c.Margin.Horizontal);
+ /// <summary>지금 읽는(읽은) 목록의 이름: ALL 또는 고른 카테고리</summary>
+ string ListName=>scope?.Name??"ALL";
+ void Heads(CollectionScope? read){string text=read==null?"전곡 읽기 완료":$"{read.Name} 읽기 완료";finishedHead.Text=text;doneHead.Text=text;nothingHead.Text=text;}
 
  protected override void OnShown(EventArgs e)
  {
@@ -296,11 +349,12 @@ sealed class CollectionWindow:CompactDialog
  internal void Start()
  {
   IScanWorld? world;
+  scope=ChosenPack is {} chosen?CollectionPacks.Scope(catalog,chosen):null;
   if(WorldForTest!=null)world=WorldForTest();
   else
   {
    var window=CollectionGame.Find();
-   if(window==IntPtr.Zero){ShowReady("게임 창을 찾지 못했습니다. 게임을 켠 뒤 ALL 목록에서 Ctrl+Enter를 눌러 주세요.");return;}
+   if(window==IntPtr.Zero){ShowReady($"게임 창을 찾지 못했습니다. 게임을 켠 뒤 {ListName} 목록에서 Ctrl+Enter를 눌러 주세요.");return;}
    var real=new CollectionGame(window);
    if(!real.Active){ShowReady("게임 창이 앞에 있을 때 Ctrl+Enter를 눌러 주세요.");return;}
    if(real.KeysBlocked){ShowReady("게임이 관리자 권한으로 실행 중이라 키를 보낼 수 없습니다. 게임을 보통 권한으로 다시 켜 주세요.");return;}
@@ -312,7 +366,7 @@ sealed class CollectionWindow:CompactDialog
   // 중지 단축키를 켤 수 없으면 읽기 시작 전에 알린다(창의 중지 단추와 창 전환은 쓸 수 있지만 안내한 키가 듣지 않는다)
   if(hotkeys!=null&&!hotkeys.SetStop(true)){game=null;ShowReady(StopKeyTaken);return;}
   Climbing();
-  int allowed=CollectionScan.Allowed(catalog);var scan=new CollectionScan(new CollectionReader(catalog,data),world,allowed);   // 허용 수는 읽기 전에 멈춘 결과에도 넣는다(진단 기록의 한 줄에 쓴다)
+  int allowed=CollectionScan.Allowed(catalog);var scan=new CollectionScan(new CollectionReader(catalog,data),world,allowed,scope);   // 허용 수는 읽기 전에 멈춘 결과에도 넣는다(진단 기록의 한 줄에 쓴다)
   scan.Progress=(count,title)=>Post(()=>Reading(count,title));scan.Trace=TraceForTest;scan.Closing=ClosingForTest;
   var keys=game;   // 시작 단축키를 아직 누르고 있으면 뗄 때까지 기다린다(누른 채로 보내는 ↑ 는 게임에 Ctrl+↑ 로 들어간다)
   worker=new Thread(()=>{ScanResult result;try{if(keys!=null){double waited=keys.WaitKeysUp();TraceForTest?.Invoke($"시작 키를 뗄 때까지 {waited*1000:0}ms");}result=KeysHeldForTest?.Invoke()??(keys!=null&&CollectionGame.KeysHeld)?new ScanResult{End=ScanEnd.KeysHeld,Detail="시작 키를 뗄 때까지 기다리는 한도가 지났다",Allowed=allowed}:scan.Run();}catch(Exception error){result=new ScanResult{End=ScanEnd.NoScreen,Detail="읽기 도중 오류: "+error.Message,Allowed=allowed};}try{ScanEnded?.Invoke(result);}catch{}Post(()=>Done(result));}){IsBackground=true,Name="컬렉션 읽기"};
@@ -326,14 +380,20 @@ sealed class CollectionWindow:CompactDialog
  }
  /// <summary>MUSIC DATA 화면으로 보이지 않아 시작하지 않았을 때의 안내. large 는 1920×1080 보다 큰 16:9 를 줄여 읽은 화면의 크기다.
  /// 게임 해상도를 모니터 크기(예: 2560×1440)로 두면 MUSIC DATA 화면이어도 줄인 글자가 가늘어 이 검사에서 막힌다(실제 게임에서 본 것): 그때는 해상도도 안내한다</summary>
- internal static string WrongScreen(Size? large)=>large!=null
-  ?"MUSIC DATA 화면을 찾지 못해 시작하지 않았습니다. 아래 경로의 ALL 목록을 열어 주세요. 이미 열려 있다면 게임 설정에서 해상도를 1920×1080으로 바꿔 주세요."
-  :"MUSIC DATA 화면을 찾지 못해 시작하지 않았습니다. 아래 경로의 ALL 목록을 열어 주세요.";
- internal const string NotAll="ALL 목록이 아니어서 시작하지 않았습니다. 게임에서 필터(Space)를 ALL로 바꾼 뒤 Ctrl+Enter를 눌러 주세요.";
- internal const string FilterChanged="필터가 ALL에서 바뀌어 가져오기를 멈췄습니다. 게임에서 필터(Space)를 ALL로 바꾼 뒤 Ctrl+Enter를 눌러 주세요. 첫 곡부터 다시 읽습니다.";
+ internal static string WrongScreen(Size? large,string list="ALL")=>large!=null
+  ?$"MUSIC DATA 화면을 찾지 못해 시작하지 않았습니다. 아래 경로의 {list} 목록을 열어 주세요. 이미 열려 있다면 게임 설정에서 해상도를 1920×1080으로 바꿔 주세요."
+  :$"MUSIC DATA 화면을 찾지 못해 시작하지 않았습니다. 아래 경로의 {list} 목록을 열어 주세요.";
+ // 카테고리는 Space 로 연 상세 점수 화면에서 ←·→ 로 바꾼다(Space 가 카테고리를 바꾸는 키가 아니다)
+ internal const string NotAll="ALL 목록이 아니어서 시작하지 않았습니다. 게임에서 좌우 방향키로 카테고리를 ALL로 바꾼 뒤 Ctrl+Enter를 눌러 주세요.";
+ internal const string FilterChanged="카테고리가 ALL에서 바뀌어 가져오기를 멈췄습니다. 게임에서 좌우 방향키로 카테고리를 ALL로 바꾼 뒤 Ctrl+Enter를 눌러 주세요. 첫 곡부터 다시 읽습니다.";
+ // 팩 선택으로 읽을 때. 팩 이름 뒤에 조사를 붙이지 않는다(이름마다 받침이 다르다)
+ internal static string NotPack(string pack)=>$"게임의 카테고리가 ALL이어서 시작하지 않았습니다. 게임에서 좌우 방향키로 카테고리를 선택한 팩({pack})으로 바꾼 뒤 Ctrl+Enter를 눌러 주세요. 전곡을 가져오려면 위에서 ‘{ScopeAll}’를 골라 주세요.";
+ internal static string PackToAll(string pack)=>$"카테고리가 ALL로 바뀌어 가져오기를 멈췄습니다. 게임에서 좌우 방향키로 카테고리를 선택한 팩({pack})으로 바꾼 뒤 Ctrl+Enter를 눌러 주세요. 첫 곡부터 다시 읽습니다.";
+ internal static string WrongPack(string pack,string? title,string? other)=>$"선택한 팩({pack})의 곡이 아닌 곡이 나와 가져오기를 멈췄습니다{(string.IsNullOrEmpty(title)?"":$": {title}{(other==null?"":$" ({other})")}")}. 게임의 카테고리와 선택한 팩이 같은지 확인한 뒤 Ctrl+Enter를 눌러 주세요. 기존 기록은 그대로입니다.";
+ internal const string EmptyPack="이 카테고리에는 플레이한 곡이 없습니다. 기존 기록은 그대로입니다.";
  internal const string KeysStillHeld="키를 누르고 있어 시작하지 않았습니다. 키를 모두 뗀 뒤 다시 Ctrl+Enter를 눌러 주세요.";
  internal const string StopKeyTaken="Backspace를 다른 프로그램이 쓰고 있어 중지 단축키를 켜지 못했습니다. 그 프로그램을 끈 뒤 다시 Ctrl+Enter를 눌러 주세요.";
- internal void Climbing(){ShowReason(null);runHead.Text="첫 곡 찾는 중";climbLine.Visible=true;runTitle.Visible=false;countBox.Visible=false;runNote.Visible=false;Show(Stage.Climbing);}
+ internal void Climbing(){ShowReason(null);runHead.Text="첫 곡 찾는 중";climbLine.Text=$"{ListName} 목록의 첫 곡으로 이동 중입니다.";climbLine.Visible=true;runTitle.Visible=false;countBox.Visible=false;runNote.Visible=false;Show(Stage.Climbing);}
  void Post(Action action){try{if(!IsDisposed&&IsHandleCreated)BeginInvoke(action);}catch(InvalidOperationException){}}
  internal void Reading(int count,string title)
  {
@@ -346,9 +406,11 @@ sealed class CollectionWindow:CompactDialog
   if(IsDisposed)return;
   var real=game;game=null;worker=null;if(real!=null)LastWorld=real;
   EndedForTest?.Invoke(result);
+  scope=result.Scope;
   switch(result.End)
   {
    case ScanEnd.Done:
+    Heads(result.Scope);
     if(store!=null){Finished?.Invoke(result);if(result.Questions==0)Begin(result);else OpenReview(result);Notify();break;}   // 확인할 것이 있으면 판독 검수부터
     doneLines.Text=$"{result.Items.Count}곡을 읽었습니다. 확인이 필요한 항목 {result.Questions}건 · 걸린 시간 {TimeSpan.FromSeconds(result.Seconds):m\\:ss}";
     Show(Stage.Finished);Finished?.Invoke(result);Notify();break;
@@ -357,14 +419,19 @@ sealed class CollectionWindow:CompactDialog
    case ScanEnd.NoScreen:
     ShowReady("게임 화면을 읽지 못해 가져오기를 중단했습니다. 게임 화면이 1920×1080 이상의 16:9인지, 게임 창이 최소화되지 않았는지 확인해 주세요.");Notify();break;
    case ScanEnd.WrongScreen:
-    ShowReady(WrongScreen(real is{Shrunk:true}?real.LastSize:null));break;
+    ShowReady(WrongScreen(real is{Shrunk:true}?real.LastSize:null,ListName));break;
    case ScanEnd.NotAll:
     ShowReady(NotAll);break;
+   case ScanEnd.NotPack:
+    ShowReady(NotPack(ListName));break;
+   case ScanEnd.WrongPack:   // 게임의 카테고리가 고른 팩과 다르다(읽은 것은 버린다)
+    ShowReady(WrongPack(ListName,result.LastTitle,result.OtherPack));Notify();break;
    case ScanEnd.FilterChanged:
-    ShowReady(FilterChanged);Notify();break;
+    ShowReady(result.Scope==null?FilterChanged:PackToAll(ListName));Notify();break;
    case ScanEnd.KeysHeld:
     ShowReady(KeysStillHeld);break;
    case ScanEnd.Empty:
+    if(result.Scope!=null){ShowReady(EmptyPack);Notify();break;}   // 빈 카테고리: 읽지 않고 알린다. 다른 팩을 바로 고를 수 있게 시작 대기로
     Stopped("게임의 ALL 목록에서 곡을 찾지 못했습니다.",null,null);Notify();break;
    case ScanEnd.UnknownPattern:
     Stopped("게임에 표시된 패턴과 프로그램의 곡 목록이 일치하지 않습니다.","중단한 곡",result.LastTitle,"메인 창에서 ‘업데이트 확인’을 눌러 새 버전이 있는지 봐 주세요.");Notify();break;
@@ -384,7 +451,8 @@ sealed class CollectionWindow:CompactDialog
   stopHead.Text=headline;
   bool box=name!=null&&!string.IsNullOrEmpty(value);stopBox.Visible=box;   // 위의 칸이 아직 숨어 있으면 Visible 은 거짓으로 읽힌다: 따로 둔 값으로 본다
   if(box){stopName.Text=name;stopValue.Left=stopName.Left+stopName.PreferredWidth+16;stopValue.Width=stopBox.Width-stopValue.Left-14;stopValue.Text=value;}
-  stopNext.Text=next??"다시 시도하려면 이 창을 닫고 ‘컬렉션 가져오기’를 다시 연 뒤, 게임의 ALL 목록에서 Ctrl+Enter를 눌러 주세요. 첫 곡부터 다시 읽습니다.";
+  stopNext.Text=next??(scope==null?"다시 시도하려면 이 창을 닫고 ‘컬렉션 가져오기’를 다시 연 뒤, 게임의 ALL 목록에서 Ctrl+Enter를 눌러 주세요. 첫 곡부터 다시 읽습니다."
+   :$"다시 시도하려면 이 창을 닫고 ‘컬렉션 가져오기’를 다시 연 뒤, 팩을 다시 선택하고 게임의 {scope.Name} 목록에서 Ctrl+Enter를 눌러 주세요. 첫 곡부터 다시 읽습니다.");
   Show(Stage.Stopped);
  }
 
@@ -393,11 +461,21 @@ sealed class CollectionWindow:CompactDialog
  void Begin(ScanResult result)
  {
   try{Prepare(CollectionOutcome.From(result,startProfile??store!.Active.Id));}
-  catch(Exception error){Forget();ShowReady(null);SaveFailed(error);}
+  catch(Exception error){DropReview();Forget();ShowReady(null);SaveFailed(error);}
  }
+ /// <summary>읽은 결과(판독 검수를 거쳤으면 그 결과)로 다음 화면을 연다: 팩 선택으로 읽었고 목록에 없던 곡 가운데 노말판정 기록이 있는 곡이 있으면 그 검수부터, 없으면 완료 화면</summary>
  void Prepare(CollectionOutcome read)
  {
-  outcome=read;charts=CollectionPlan.Charts(catalog);choices=new CollectionChoices();recheckBefore=null;
+  DropMissing();
+  if(store!.Active.Id!=read.ProfileId)throw new Exception(RecordStore.CollectionProfileChanged);
+  var absent=CollectionMissing.From(read,store,catalog);
+  if(absent!=null&&absent.Songs.Count>0){OpenMissing(absent,read);return;}
+  Settle(read);
+ }
+ /// <summary>다 정한 결과로 셈하고 완료 화면을 연다(바뀔 것이 없으면 '변경할 기록이 없습니다.')</summary>
+ void Settle(CollectionOutcome read)
+ {
+  outcome=read;charts=CollectionPlan.Charts(catalog);choices=new CollectionChoices();recheckBefore=null;Heads(read.Scope);
   if(store!.Active.Id!=read.ProfileId)throw new Exception(RecordStore.CollectionProfileChanged);
   seen=CollectionPlan.Make(store,charts,read);
   if(CollectionDoneView.Nothing(seen,choices)){Forget();Show(Stage.Nothing);return;}
@@ -408,9 +486,41 @@ sealed class CollectionWindow:CompactDialog
  /// <summary>완료 화면의 취소: 읽은 값과 고른 것을 버리고 준비 화면으로</summary>
  internal void CancelDone(){DropReview();Forget();ShowReady(null);}
  /// <summary>검수를 버린다: 검수 줄과 그 줄이 붙잡은 캡처(PNG)도 함께. '검수로 돌아가기'를 쓸 수 있는 동안에는 부르지 않는다</summary>
- void DropReview(){review=null;fromReview=false;foreach(var old in lines){reviewRows.Controls.Remove(old);old.Dispose();}lines.Clear();}
+ void DropReview(){review=null;fromReview=false;foreach(var old in lines){reviewRows.Controls.Remove(old);old.Dispose();}lines.Clear();DropMissing();}
+ void DropMissing(){missing=null;missingBase=null;foreach(var old in cards){missingRows.Controls.Remove(old);old.Dispose();}cards.Clear();}
  /// <summary>완료·변경 0건 화면에서 판독 검수로 돌아간다: 검수에 적은 것은 그대로, 셈과 삭제 선택은 버린다(다시 확인하면 새로 셈한다)</summary>
- internal void BackToReview(){if(review==null)return;Forget();Show(Stage.Review);RefreshReview();}
+ /// (목록에 없던 곡의 검수를 거쳤으면 그 화면으로 돌아간다: 고른 것은 그대로다)
+ internal void BackToReview()
+ {
+  if(missing!=null){Forget();Show(Stage.Missing);RefreshMissing();return;}
+  if(review==null)return;Forget();Show(Stage.Review);RefreshReview();
+ }
+ // ── 선택한 팩 목록에 없던 곡 ──
+ /// <summary>곡마다의 줄은 이 창의 배수로 만든다(창이 뜬 뒤라 Enlarge 를 거치지 않는다)</summary>
+ void OpenMissing(CollectionMissing absent,CollectionOutcome read)
+ {
+  missing=absent;missingBase=read;
+  missingRows.SuspendLayout();
+  foreach(var song in absent.Songs){var card=new MissingCard(song,absent.Note,Unit,RefreshMissing);cards.Add(card);missingRows.Controls.Add(card);}
+  missingRows.ResumeLayout();
+  missingTitle.Text=absent.Head;
+  Show(Stage.Missing);RefreshMissing();
+ }
+ void RefreshMissing(){if(missing==null)return;missingStatus.Text=missing.Status;FitList(missingRows,cards,Stage.Missing);}
+ /// <summary>확인: 유지를 고른 곡을 보호한 결과로 완료 화면을 연다</summary>
+ internal void ConfirmMissing()
+ {
+  if(missing==null||missingBase==null||store==null)return;
+  try{Settle(missing.Apply(missingBase));}catch(Exception error){DropReview();Forget();ShowReady(null);SaveFailed(error);}
+ }
+ /// <summary>판독 검수로 돌아간다(판독 검수를 거쳤을 때만). 이 화면에서 고른 것은 버린다: 판독 검수를 다시 확인하면 목록에 없던 곡을 새로 셈한다</summary>
+ internal void BackFromMissing(){if(review==null)return;DropMissing();Forget();Show(Stage.Review);RefreshReview();}
+ // 개발용 검사가 범위와 이 검수를 다룬다
+ internal void ChooseScope(CollectionPack? pack){if(pack==null)scopeKind.SelectedIndex=0;else{scopePack.SelectedItem=pack;scopeKind.SelectedIndex=1;}}
+ internal string ReadyText=>$"{readyBig.Text} | {readyCap.Text} | {(packShown?"팩 "+(scopePack.SelectedItem as CollectionPack)?.Name:"팩 고르기 숨김")}";
+ internal CollectionMissing? MissingForTest=>missing;internal IReadOnlyList<MissingCard> CardsForTest=>cards;internal Button? BackFromMissingButton=>backFromMissing;
+ internal string MissingText=>$"{missingTitle.Text} | {missingStatus.Text} | {string.Join(" / ",cards.Select(c=>c.Text))}";
+ internal string HeadsText=>$"{finishedHead.Text} | {doneHead.Text} | {nothingHead.Text}";
  Button? backFromDone,backFromNothing;bool fromReview;
  internal Button? BackFromDone=>backFromDone;internal Button ReviewConfirm=>reviewConfirm;internal Button? BackFromNothing=>backFromNothing;
  void Forget(){outcome=null;seen=null;recheckBefore=null;choices=new CollectionChoices();}
@@ -560,25 +670,27 @@ sealed class CollectionWindow:CompactDialog
   if(review==null)return;
   reviewRows.SuspendLayout();foreach(var line in lines)line.Sync(review);reviewRows.ResumeLayout();
   var protect=review.ProtectNote;reviewProtect.Text=protect??"";reviewProtect.Visible=protect!=null;
+  if(reviewNotFound.Text!=review.NotFoundText)reviewNotFound.Text=review.NotFoundText;
   reviewNotFound.Visible=review.NotFoundNote!=null;reviewShaky.Visible=review.ShakyNote!=null;
   reviewStatus.Text=review.Status;reviewConfirm.Enabled=review.CanConfirm;
   FitRows();
  }
  /// <summary>표의 높이: 줄을 모두 보이되, 창이 배치된 뒤 작업 영역을 넘으면 넘지 않을 만큼 줄이고 그 안에서 굴린다(적어도 가장 낮은 줄 하나의 높이. 완료 화면의 펼친 목록(Shrink)과 같은 규칙)</summary>
- void FitRows()
+ void FitRows()=>FitList(reviewRows,lines,Stage.Review);
+ void FitList(FlowLayoutPanel rows,IReadOnlyCollection<Control> items,Stage stage)
  {
-  int total=lines.Sum(l=>l.Height)+2;if(reviewRows.Height!=total)reviewRows.Height=total;
-  Relayout(Stage.Review);
+  int total=items.Sum(l=>l.Height)+2;if(rows.Height!=total)rows.Height=total;
+  Relayout(stage);
   if(IsHandleCreated)BeginInvoke(()=>
   {
-   if(IsDisposed||Now!=Stage.Review)return;
+   if(IsDisposed||Now!=stage)return;
    // 안내 글의 줄 수는 그려질 때에야 정해질 수 있다: 배치된 뒤의 줄 높이로 다시 맞춘다
-   int now=lines.Sum(l=>l.Height)+2;if(reviewRows.Height!=now){reviewRows.Height=now;Relayout(Stage.Review);}
+   int now=items.Sum(l=>l.Height)+2;if(rows.Height!=now){rows.Height=now;Relayout(stage);}
    for(int i=0;i<3;i++)
    {
     int over=Math.Max(Height,PreferredSize.Height)-Screen.FromControl(this).WorkingArea.Height;if(over<=0)break;
-    int height=Math.Max(Theme.S(52),reviewRows.Height-over);if(height>=reviewRows.Height)break;
-    reviewRows.Height=height;Relayout(Stage.Review);
+    int height=Math.Max(Theme.S(52),rows.Height-over);if(height>=rows.Height)break;
+    rows.Height=height;Relayout(stage);
    }
    KeepOnScreen();
   });
@@ -586,7 +698,7 @@ sealed class CollectionWindow:CompactDialog
  static List<CaptureViewer.Shot> Shots(ReviewGroup group)=>CaptureViewer.For(group);
  void PickSong(ReviewGroup group)
  {
-  using var picker=new SongPicker(catalog,group.Candidates,group.Chosen);
+  using var picker=new SongPicker(catalog,group.Candidates,group.Chosen,review?.Scope);
   if(PickerForTest!=null){PickerForTest(picker);return;}
   if(picker.ShowDialog(this)!=DialogResult.OK)return;
   if(picker.Cleared)group.Chosen=null;else if(picker.Picked!=null)group.Chosen=picker.Picked;

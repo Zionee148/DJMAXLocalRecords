@@ -34,7 +34,7 @@ partial class MainForm
  // 분석 중이나 저장 확인을 기다리는 동안에는 프로필을 바꾸는 조작(전환·새로·복사·삭제·이름 변경)을 막는다. 후보는 요청 당시의 프로필에 저장돼야 한다.
  // 조작을 시작할 때와, 이름을 묻는 창이나 확인 창이 닫혀 실제로 바꾸기 직전에 모두 부른다(그 창이 떠 있는 동안에도 단축키로 등록이 시작될 수 있다).
  // 기록을 바꾸는 조작(수동 기록, 목록에서 고치기·지우기, 가져오기, 되돌리기)은 막지 않는다. 저장은 그 순간의 최신 기록과 견준다.
- void EnsureProfileFree(){if(activeRegistration!=null||session.Pending!=null)throw new Exception("점수 확인과 저장 확인이 끝난 뒤 프로필을 변경해 주세요.");}
+ void EnsureProfileFree(){if(Checking||session.Pending!=null)throw new Exception("점수 확인과 저장 확인이 끝난 뒤 프로필을 변경해 주세요.");}
  long seenRevision=-1;   // 저장 확인과 오버레이에 보이는 '기존 기록'을 기록이 바뀔 때 다시 그리려고 본다
  long heldPreviewAt;      // 점수 확인·저장 확인 대기 중에 미리 보기를 마지막으로 고친 때
  GearPosition ScoreGear=>GearIndex switch{1=>GearPosition.Right,2=>GearPosition.Center,_=>GearPosition.Left};
@@ -48,33 +48,37 @@ partial class MainForm
   scoreImages=new ScoreImageLog(Path.Combine(scoreLog.Folder,"images"));
   scoreRunner=new ScoreRunner(SynchronizationContext.Current??new WindowsFormsSynchronizationContext());
   scoreLink=new ScoreLink(Path.Combine(folder,"finder.onnx"),Path.Combine(folder,"reader.onnx"),scoreRunner,scoreLog);
-  scoreLink.Changed+=()=>{if(!IsDisposed&&!Disposing)UpdateScoreStatus();};
+  scoreLink.Changed+=()=>{if(IsDisposed||Disposing)return;DropPassedPlay();UpdateScoreStatus();};   // 리절트 등록: 다음 판의 자리가 고정됐다는 알림이 오면 그 자리에서 직전 판을 후보에서 뺀다(0.1초 타이머 전에 다음 탐색이 시작돼도 놓치지 않게)
   UpdateScoreStatus();
  }
 
  // 지금 판을 끝낸다. 다음 캡처에서 곡 정보가 잡히면 why 를 까닭으로 새 판이 열린다(자리와 점수 이력을 처음부터).
- void EndScorePlay(string why){scorePlayWhy=why;scoreLink.EndPlay(why);}
+ // 사용자가 판을 끊는 조작(감지 중지·시작, 새로 감지하기, 기어·게임 창 변경)이면 리절트 등록이 기억하던 판도 잊는다(keepPlay 가 꺼져 있을 때. MainForm.Result.cs)
+ void EndScorePlay(string why,bool keepPlay=false){scorePlayWhy=why;scoreLink.EndPlay(why);if(!keepPlay)ForgetPlay();}
 
  async Task CaptureTick()
  {
   if(IsDisposed||Disposing)return;
   scoreLink.Poll();   // 화면이 안 들어와도 등록 요청의 기한은 지나간다
+  DropPassedPlay();PollResult();   // 리절트 등록: 다음 판의 SCORE 자리가 고정됐으면 직전 판을 후보에서 빼고, 요청의 기한을 본다
   if(store.Revision!=seenRevision){seenRevision=store.Revision;if(session.Pending!=null)RefreshState();}
   if(captureBusy||!session.Running||windows.SelectedItem is not WindowItem window)return;
   captureBusy=true;int generation=epoch;
   try{
    var request=activeRegistration;
-   var before=ReadSteamSnapshot();long at=Stopwatch.GetTimestamp();
+   var before=ReadSteamSnapshot();SeeSteam(before);long at=Stopwatch.GetTimestamp();   // 곡 감지 흐름이 쉬거나 화면을 읽는 사이에도 곡의 끝을 기억한다(SeeSteam. MainForm.Result.cs)
    if(request!=null&&before.Available&&before.Chart?.Key!=request.SteamKey)scoreLink.ContextLeft();   // 이 요청의 곡이 끝났다. 받은 화면으로 마치게 한다(취소가 아니다)
-   if(before.Available&&before.Chart==null){if(!scoreLink.RequestOpen)scoreLink.EndPlay("곡 정보 없음");return;}
+   if(before.Available&&before.Chart==null){if(!scoreLink.RequestOpen)scoreLink.EndPlay("곡 정보 없음");if(activeResult==null&&activeBan==null)return;}   // 리절트 점수를 기다리는 중이거나 밴 점수표의 요청이 열려 있으면 곡 정보가 없어도 화면을 받는다
    var frame=await Task.Run(()=>CaptureGameFrame(window.Handle));
    long ended=Stopwatch.GetTimestamp();
    if(IsDisposed||Disposing||generation!=epoch){frame.Dispose();return;}
-   var after=ReadSteamSnapshot();
+   var after=ReadSteamSnapshot();SeeSteam(after);
    var old=latestFrame;latestFrame=frame;latestFrameAt=at;latestFrameKey=before.Available&&after.Available&&before.Chart?.Key==after.Chart?.Key?after.Chart?.Key:null;old?.Dispose();
    // 점수를 확인하는 동안과 저장 확인을 기다리는 동안에는 곡 인식 흐름(Tick)이 쉬어 미리 보기가 멈춘다. 그동안은 여기서 게임 화면과 SCORE 그림을 고친다(1초에 네 번까지)
-   if((request!=null||session.Pending!=null)&&Stopwatch.GetElapsedTime(heldPreviewAt).TotalSeconds>=.25){heldPreviewAt=Stopwatch.GetTimestamp();if(ShouldUpdatePreview())ShowImage(frame);RefreshScorePreview(frame);}
+   if((Checking||session.Pending!=null)&&Stopwatch.GetElapsedTime(heldPreviewAt).TotalSeconds>=.25){heldPreviewAt=Stopwatch.GetTimestamp();if(ShouldUpdatePreview())ShowImage(frame);RefreshScorePreview(frame);}
    if(request!=null&&after.Available&&after.Chart?.Key!=request.SteamKey)scoreLink.ContextLeft();
+   if(activeResult is {Failed:false} wanted)OfferResult(wanted,frame,at);   // 리절트 등록: 곡 정보가 없어도 화면을 읽는다
+   if(activeBan is {} ban)OfferBan(ban,frame,at);   // 밴 점수표: 요청이 열려 있는 동안만 읽는다(MainForm.Ban.cs)
    if(latestFrameKey==null)return;   // 캡처 앞뒤의 곡 정보가 다르면 어느 곡의 화면인지 알 수 없다. 쓰지 않는다
    if(!scoreLink.RequestOpen){
     // 판은 Steam 곡 정보와 기어 위치를 따라 연다. 같으면 아무 일도 하지 않으므로, 확인을 기다리는 동안 쌓인 다음 판의 근거가 지워지지 않는다.
@@ -106,7 +110,7 @@ partial class MainForm
  void RequestRegistration()
  {
   if(activeRegistration!=null||session.Pending!=null)return;
-  if(!session.Running||session.Locked==null||steamChart==null)
+  if(!session.Running||session.Locked==null||steamChart==null||songEnded)   // 곡이 끝난 것을 곡 감지가 아직 처음부터 보지 않았으면 고정된 판정은 끝난 판의 것이다
    throw new Exception("감지를 시작하고 곡 정보와 판정이 확정된 뒤에 등록해 주세요.");
   var now=Stopwatch.GetTimestamp();
   var request=new RegistrationRequest(epoch,steamChart.Key,session.Locked,store.Active.Id,now,DateTime.UtcNow,
@@ -144,6 +148,7 @@ partial class MainForm
  // 사용자의 취소, 감지 중지, 종료. 요청을 버린다(모듈에도 알린다). 뒤늦게 온 답은 요청이 달라 반영되지 않는다.
  void CancelAnalysis()
  {
+  EndResult();
   var request=activeRegistration;analysisState=null;
   if(request==null)return;
   activeRegistration=null;

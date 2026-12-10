@@ -36,6 +36,9 @@ static class CatalogUpdateChecks
   Check(missing.Count==0,$"전의 곡이 모두 남아 있음(없어진 곡 {missing.Count}: {string.Join(", ",missing.Take(5))})");
   Check(changed.Count==0,$"전의 곡의 곡명·아티스트·팩이 그대로임(바뀐 곡 {changed.Count}: {string.Join(", ",changed.Take(5))})");
   Check(lost.Count==0,$"전의 패턴이 모두 남아 있음(없어진 패턴 {lost.Count}: {string.Join(", ",lost.Take(5))})");
+  // 컬렉션 팩별 가져오기의 카테고리 표(CollectionPacks): 새 팩이 생기면 표에 넣어야 그 팩을 고를 수 있고, 그 팩의 곡이 '다른 팩의 곡'으로 읽히지 않는다
+  var packProblems=CollectionPacks.Problems(catalog);
+  Check(packProblems.Count==0,$"곡 목록의 팩이 모두 컬렉션 카테고리 표에 있음(어긋난 것 {packProblems.Count}: {string.Join(" / ",packProblems.Take(5))})");
   // 알린 팩 변경: 번호마다 팩만 바뀌었는지, 컬렉션 판독이 그 곡의 팩 값을 쓰는 경우(이름이 같은 곡)에 새 팩의 카테고리 그림이 있는지
   foreach(int number in packAllowed.OrderBy(n=>n))
   {

@@ -175,7 +175,9 @@ static class UpdateProgram
     {
      w.Stage(UpdatePrepare.Replace,UpdateGuides.StoppingNew);
      // 우리가 방금 켠 프로세스다. 파일을 되돌리려면 끝나 있어야 한다
-     try{started.Kill();started.WaitForExit(10000);}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+     // 새 버전이 띄운 자식(Steam 을 맡는 프로세스. 게임이 켜져 있으면 뜬다)도 같은 실행 파일을 쥐고 있다. 함께 끝내고, 프로그램 폴더의 실행 파일로 켜진 것이 없어질 때까지 잠깐 기다린다
+     try{started.Kill(true);started.WaitForExit(10000);}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}catch(AggregateException){}
+     for(int tries=0;tries<30&&paths.Running().Count>0;tries++)Thread.Sleep(100);
     }
     RollBack(w,paths,state,backupDir,bring);
     return;

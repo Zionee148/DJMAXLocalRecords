@@ -48,6 +48,7 @@ static class CollectionScanChecks
   public bool NoHeader,NoList,NoScreen,UpDead;
   public bool NoFilter,NoSong;                                // 필터 자리에 ALL 이 없다(다른 필터) / 제목 줄을 그리지 않는다(목록도 함께 비울 때 빈 목록)
   public Dictionary<int,FakeSong> Flicker=new();               // 이 곡의 표 자리에 이 곡과 그 곡의 표를 번갈아 보인다(화면이 멈추지 않는다)
+  public int FilterOnAt=-1;                                   // (NoFilter 일 때) 이 곡부터 필터 자리에 ALL 이 보인다(팩 선택으로 읽는 동안 카테고리를 ALL 로 바꿨다)
   public int FilterOffAt=-1;                                  // 이 곡부터 필터 자리에 ALL 이 없다(읽는 동안 Space 로 필터를 바꿨다)
   public Dictionary<int,double> FilterGone=new();              // 이 곡으로 옮겨진 뒤 이만큼(초) 필터 자리에 ALL 이 없다(지나가는 것)
   public int PackAt=-1;bool packed;                           // 이 곡에서 ↓ 를 누르는 순간 이 곡 하나뿐인 팩으로 필터가 바뀐다(필터 자리에 ALL 이 없고 목록에 이 곡만 남는다)
@@ -120,7 +121,7 @@ static class CollectionScanChecks
    var table=Songs[TableOf.TryGetValue(At,out int other)?other:At];if(Flicker.TryGetValue(At,out var alt)&&Captures%2==0)table=alt;
    Put(frame,Piece(table.TablePath,TableW,TableH),TableX,TableY,TableW,TableH);
    bool gone=packed||FilterGone.TryGetValue(At,out double goneFor)&&now-movedAt<goneFor;
-   if(!NoFilter&&!(FilterOffAt>=0&&At>=FilterOffAt)&&!gone)PaintAll(frame);
+   if((NoFilter?FilterOnAt>=0&&At>=FilterOnAt:!(FilterOffAt>=0&&At>=FilterOffAt))&&!gone)PaintAll(frame);
    if(TitleCover.Contains(At))Fill(frame,CollectionScreen.TitleX+20,CollectionScreen.TitleY+6,90,34,255,255,255);
    if(NoHeader)Fill(frame,CollectionScreen.HeaderX-10,CollectionScreen.HeaderY-2,CollectionScreen.HeaderWidth+20,CollectionScreen.HeaderHeight+4,30,30,30);
    if(Cover.TryGetValue(At,out var cover)&&(cover.For<=0||now-movedAt<cover.For))CollectionChecks.Cursor(frame,CollectionScreen.Columns[cover.Cell%4]+CollectionScreen.CellLeft+10,CollectionScreen.ScoreRows[cover.Cell/4]-4);
@@ -425,6 +426,54 @@ static class CollectionScanChecks
    (r,g)=Scan(around,0,24,x=>x.ListShake.Add(q+1));
    Check(r.End==ScanEnd.Done&&r.Items.Count==around.Count&&r.Items[q].Judge.Song==null&&r.Items[q].Artist==null&&r.Items[q].Questions==1&&r.Questions==1&&Wrong(r,around)=="",
     $"이름이 같은 곡의 아티스트를 볼 목록이 멈추지 않으면 곡을 정하지 않고 곡 선택 1건으로 넘긴다 {Say(r,g)}{Wrong(r,around)}");
+  }
+  // 14. 팩 선택: 고른 카테고리의 목록을 읽는다(필터 자리에 ALL 이 없다). 다른 팩의 곡이 나오면 멈추고, ALL 이면 시작하지 않고, 빈 카테고리는 읽지 않는다
+  {
+   (ScanResult Result,FakeGame Game) ScanIn(CollectionScope scope,List<FakeSong> songs,int start,Action<FakeGame>? script=null)
+   {
+    var game=new FakeGame(songs,data,start){NoFilter=true};script?.Invoke(game);return(new CollectionScan(reader,game,24,scope).Run(),game);
+   }
+   List<FakeSong> Of(string name)=>all.Where(s=>CollectionPacks.Of(s.Song.Pack)?.Name==name).ToList();
+   CollectionScope ScopeOf(string name)=>CollectionPacks.Scope(catalog,CollectionPacks.Named(name)!);
+   var rv=Of("RESPECT V");var rvScope=ScopeOf("RESPECT V");var other=Of("RESPECT");
+   var (r,g)=ScanIn(rvScope,rv,Math.Min(5,rv.Count-1));
+   Check(Clean(r,rv)&&r.Scope==rvScope&&rv.Count==rvScope.Songs.Count&&r.Items.Count(i=>i.Artist!=null)==2,
+    $"RESPECT V 의 목록({rv.Count}곡)을 팩 선택으로 끝까지 읽는다(같은 팩 안의 이름이 같은 곡 둘은 아티스트로: {r.Items.Count(i=>i.Artist!=null)}곡) {Say(r,g)}{Wrong(r,rv)}");
+   // 다른 팩과 이름이 같은 곡: 고른 팩의 후보가 하나이고 화면의 근거(빈칸 자리·카테고리 줄)와 맞으면 아티스트를 읽지 않고 그 곡으로 정한다
+   foreach(string name in new[]{"EMOTIONAL S.","CLAZZIQUAI","TECHNIKA 1","PLI"})
+   {
+    var mine=Of(name);var scope=ScopeOf(name);var twins=Enumerable.Range(0,mine.Count).Where(i=>catalog.Songs.Count(s=>data.TitleOf(s)==data.TitleOf(mine[i].Song))>1).ToList();
+    (r,g)=ScanIn(scope,mine,0);
+    Check(twins.Count>0&&Clean(r,mine)&&twins.All(i=>r.Items[i].Artist==null),
+     $"{name} 의 목록({mine.Count}곡): 다른 팩에 이름이 같은 곡이 있는 {twins.Count}곡({string.Join(", ",twins.Select(i=>mine[i].Song.Name))})을 팩으로 정한다(아티스트를 읽지 않는다) {Say(r,g)}{Wrong(r,mine)}");
+   }
+   // 고른 팩의 목록 가운데 다른 팩의 곡이 나오면 그 자리에서 멈춘다
+   var mixed=rv.Take(3).Append(other[0]).Concat(rv.Skip(3)).ToList();
+   (r,g)=ScanIn(rvScope,mixed,0);
+   Check(r.End==ScanEnd.WrongPack&&r.Items.Count==3&&r.OtherPack=="RESPECT"&&r.LastTitle==other[0].Song.Name&&!g.AnyHeld&&Wrong(r,mixed)=="",
+    $"RESPECT V 를 읽는 가운데 넷째 자리에 RESPECT 의 곡({other[0].Song.Name})이 나오면 팩 불일치로 멈춘다(그 곡 '{r.LastTitle}', 카테고리 '{r.OtherPack}') {Say(r,g)}");
+   (r,g)=ScanIn(rvScope,other,Math.Min(5,other.Count-1));
+   Check(r.End==ScanEnd.WrongPack&&r.Items.Count==0&&r.OtherPack=="RESPECT"&&!g.AnyHeld,$"게임의 카테고리(RESPECT)가 고른 팩(RESPECT V)과 다르면 첫 곡에서 멈춘다 {Say(r,g)}");
+   // 다른 팩의 이름이 같은 곡이 나오면(제목만으로는 고른 팩의 곡일 수 있다) 화면의 근거가 고른 팩의 곡과 맞지 않아 아티스트를 읽고, 다른 팩의 곡임을 알아 멈춘다
+   var es=Of("EMOTIONAL S.");var ce=Of("CLAZZIQUAI");int twin=ce.FindIndex(s=>s.Song.Name=="Urban Night");
+   if(twin>=0&&es.Any(s=>s.Song.Name=="Urban Night"))
+   {
+    var swapped=ce.ToList();swapped[twin]=es.First(s=>s.Song.Name=="Urban Night");
+    (r,g)=ScanIn(ScopeOf("CLAZZIQUAI"),swapped,0);
+    Check(r.End==ScanEnd.WrongPack&&r.Items.Count==twin&&r.OtherPack=="EMOTIONAL S."&&r.LastTitle=="Urban Night"&&!g.AnyHeld,
+     $"CLAZZIQUAI 를 읽는 가운데 EMOTIONAL S. 의 Urban Night 가 나오면 팩 불일치로 멈춘다(읽은 곡 {r.Items.Count}/{twin}, 카테고리 '{r.OtherPack}') {Say(r,g)}");
+   }
+   else Check(false,"받아 둔 화면에 Urban Night 두 곡이 있어야 한다");
+   // ALL 이 보이면 시작하지 않는다(키를 보내지 않는다). 읽는 동안 ALL 이 되면 멈춘다
+   (r,g)=ScanIn(rvScope,rv,5,x=>x.NoFilter=false);
+   Check(r.End==ScanEnd.NotPack&&r.Items.Count==0&&g.Downs+g.Ups==0,$"팩 선택인데 게임의 카테고리가 ALL 이면 시작하지 않는다(키를 보내지 않는다) {Say(r,g)}");
+   (r,g)=ScanIn(rvScope,rv,0,x=>x.FilterOnAt=10);
+   Check(r.End==ScanEnd.FilterChanged&&r.Items.Count==10&&!g.AnyHeld&&Wrong(r,rv)=="",$"팩 선택으로 읽는 동안 카테고리가 ALL 이 되면(11번째 곡부터) 그 자리에서 멈춘다 {Say(r,g)}");
+   // 빈 카테고리: 목록이 비고 가운데에는 직전 카테고리의 마지막 곡이 남아 있다(실제 게임의 빈 FAVORITE 에서 본 모습). 읽지 않고 빈 목록으로 끝낸다
+   (r,g)=ScanIn(rvScope,rv,5,x=>x.NoList=true);
+   Check(r.End==ScanEnd.Empty&&r.Items.Count==0&&g.Downs==0&&!g.AnyHeld,$"팩 선택: 목록이 비었으면(제목과 점수표는 남아 있다) 읽지 않고 빈 목록으로 끝낸다 {Say(r,g)}");
+   (r,g)=ScanIn(rvScope,rv,5,x=>{x.NoList=true;x.NoSong=true;});
+   Check(r.End==ScanEnd.Empty&&r.Items.Count==0&&g.Downs==0,$"팩 선택: 목록도 제목도 비었으면 빈 목록으로 끝낸다 {Say(r,g)}");
   }
   // 알려진 한계: 한 번 눌러 두 곡이 넘어가면 화면으로는 알 수 없다(실제 게임의 시험에서는 나오지 않았다)
   {

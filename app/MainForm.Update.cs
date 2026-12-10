@@ -100,7 +100,7 @@ partial class MainForm
  /// </summary>
  UpdateBusy? UpdateBlocker()
  {
-  if(activeRegistration!=null)return UpdateBusy.Scoring;
+  if(Checking)return UpdateBusy.Scoring;
   if(session.Pending!=null)return UpdateBusy.Pending;
   if(session.Running)return UpdateBusy.Detecting;
   if(importing)return UpdateBusy.Importing;

@@ -68,7 +68,7 @@ dotnet build app\DJMAXLadderRecords.csproj -c Debug
 배포할 변경 사항을 모두 커밋한 뒤, 저장소 최상위 폴더에서 다음 명령을 실행합니다. 도구는 현재 커밋을 기준으로 .NET 실행 환경을 포함한 Windows x64용 ZIP을 만듭니다.
 
 ```powershell
-.\.venv\Scripts\python.exe tools\make_bundle.py 배포용 --version 1.2.1 --out .\dist
+.\.venv\Scripts\python.exe tools\make_bundle.py 배포용 --version 1.3.0 --out .\dist
 ```
 
-**GitHub 릴리즈에 올릴 파일**은 `dist\배포용\DJMAXLocalRecords-v1.2.1-win-x64.zip`입니다. 압축 전 프로그램 폴더는 `dist\배포용\DJMAXLocalRecords\`에 생성됩니다.
+**GitHub 릴리즈에 올릴 파일**은 `dist\배포용\DJMAXLocalRecords-v1.3.0-win-x64.zip`입니다. 압축 전 프로그램 폴더는 `dist\배포용\DJMAXLocalRecords\`에 생성됩니다.

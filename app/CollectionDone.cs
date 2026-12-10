@@ -26,10 +26,11 @@ static class CollectionDoneView
   if(row.Key!=normalKey&&row.Normal==NormalLink.Linked){string judge=row.Key[(row.Key.LastIndexOf('|')+1)..];return $"{judge}판정에서 반영 · {judge}판정 원본 유지";}
   return row.Source switch{PlaySource.Play=>"직접 저장",PlaySource.Manual=>"수동 등록",_=>PlaySource.Label(row.Source)};
  }
- public static string Reason(CollectionDrop why,int? collection)=>why switch
+ /// <param name="scope">팩 선택으로 읽었으면 그 카테고리의 이름(전체 가져오기는 null)</param>
+ public static string Reason(CollectionDrop why,int? collection,string? scope=null)=>why switch
  {
   CollectionDrop.NoRecord=>"이 패턴의 HIGH SCORE가 ‘-’로 표시되었습니다.",
-  CollectionDrop.NotInList=>"전곡을 읽은 목록에 이 곡이 없습니다.",
+  CollectionDrop.NotInList=>scope==null?"전곡을 읽은 목록에 이 곡이 없습니다.":$"{scope} 목록에 이 곡이 없습니다.",
   _=>$"날짜가 있는 {collection:N0}점 기록을 유지합니다.",
  };
  static Dictionary<string,Song> Songs(Catalog catalog)=>catalog.Songs.ToDictionary(s=>s.Id,StringComparer.Ordinal);
@@ -70,7 +71,7 @@ static class CollectionDoneView
     higher.Add(new DoneRow(Title(catalog,songs,h.NormalKey),Pattern(h.NormalKey),Origin(h.Row,h.NormalKey)+" · 삭제 대상에서 빠짐",still==null?"기록 없음":Value(still),Compare(Read(plan,h.NormalKey)),null,$"검수 당시 {Value(h.Row)}",true));
    }
   }
-  var auto=plan.Drops.Select(d=>{int? read=Read(plan,d.Row.Key);return new DoneRow(Title(catalog,songs,d.Row.Key),Pattern(d.Row.Key),Reason(d.Why,read),ScoreText.Points(d.Row.Score),Compare(d.Why==CollectionDrop.SameDated?read:null),null,Was(d.Row));}).ToList();
+  var auto=plan.Drops.Select(d=>{int? read=Read(plan,d.Row.Key);return new DoneRow(Title(catalog,songs,d.Row.Key),Pattern(d.Row.Key),Reason(d.Why,read,plan.Scope?.Name),ScoreText.Points(d.Row.Score),Compare(d.Why==CollectionDrop.SameDated?read:null),null,Was(d.Row));}).ToList();
   foreach(var (kind,rows) in new[]{(DoneKind.VArchive,varchive),(DoneKind.OldRate,oldRate),(DoneKind.Higher,higher),(DoneKind.Auto,auto)})
    if(rows.Count>0)groups.Add(new(kind,Name(kind),rows));
   return groups;

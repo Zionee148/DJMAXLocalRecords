@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using DjmaxScore;
 namespace LadderRecords;
 
-// 공개 안내에 싣는 프로그램 창 그림을 찍는다: --public-shots <저장할 폴더> [받아 둔 컬렉션 화면의 폴더|-] [게임 화면 PNG|-]
+// 공개 안내에 싣는 프로그램 창 그림을 찍는다: --public-shots <저장할 폴더> [받아 둔 컬렉션 화면의 폴더|-] [게임 화면 PNG|-] [밴 화면 PNG|-]
 // 꾸민 기록으로 장면을 만들고 화면을 그대로 복사한다(다크 테마, 지금의 앱 표시 크기). 창이 화면 맨 위에 여러 번 떴다 사라진다.
 //   01-main                  메인 창: 게임 창을 고르고 감지 중인 곡(Sweet On You 8B SC 노말판정)의 목표와 현재
 //   06-program-confirmation  메인 창의 저장 확인: 같은 곡의 등록 후보 997,851 과 기존 최고 기록 999,511
@@ -15,6 +15,7 @@ namespace LadderRecords;
 //   11-play-history          한 패턴의 플레이 히스토리(그래프의 점 하나를 눌러 표에서 고른 모습)
 //   12-collection-review     판독 검수와 캡처 보기(받아 둔 컬렉션 화면을 줄 때만. 화면 오른쪽 위의 프로필 자리는 흐리게 가린다)
 //   13-stream-address        투컴 연결 허용, 가려진 송출 PC용 주소와 연결 상태
+//   14-ban-sheet             밴 화면 위의 하드·맥스 점수표(밴 화면 PNG 를 줄 때만. 1920×1080 기준으로 카드 줄만 자른다)
 // 게임 화면 PNG 를 주면 메인 창의 게임 화면과 SCORE 자리에 넣는다.
 // 개인 기록을 쓰지 않는 폴더에서만 돌린다(기록은 저장할 폴더 안에 새로 만드는 work 에 쓴다. 단축키를 등록하지 않는다. 투컴은 이 PC 안의 루프백 주소에만 연다)
 // work 가 이미 있으면 지우지 않고 public-shots-stopped.txt 에 까닭을 남기고 멈춘다(끝 코드 1)
@@ -113,7 +114,15 @@ static class PublicShotChecks
   using var stream=new MemoryStream();copy.Save(stream,ImageFormat.Png);return stream.ToArray();
  }
 
- public static void Run(Catalog catalog,string folder,string? stills,string? gameShot)
+ // 14 의 꾸민 기록: 공개 그림의 밴 화면(Cata (feat. 엔씨아) 4B, Talk! Talk! 6B, BlueWhite 8B, Malicious Mischance 4B, Kal_wrnw 6B. 모두 SC)에 맞춘다.
+ // 하드는 그 화면에 보이는 노말판정 RATE 보다 낮게, 맥스는 하드보다 훨씬 낮게
+ static readonly BanCell?[] BanShotCells=[
+  new BanCell(997846,984215,false,new(2026,11,18),new(2026,10,2)),
+  new BanCell(996503,979382,false,new(2026,9,27),new(2026,11,30)),
+  new BanCell(980617,957094,false,new(2026,12,6),new(2026,8,14)),
+  new BanCell(998734,986470,false,new(2026,10,21),new(2026,11,9)),
+  new BanCell(995928,976451,false,new(2026,7,30),new(2026,12,3))];
+ public static void Run(Catalog catalog,string folder,string? stills,string? gameShot,string? banShot)
  {
   Directory.CreateDirectory(folder);Theme.Dark=true;
   var notes=new List<string>{$"scale={Theme.Shown}% bar={AppWindow.BarHeight} fonts=[{AppFonts.Ui.Name}, {AppFonts.Head.Name}, {AppFonts.Latin.Name}]"};
@@ -141,10 +150,11 @@ static class PublicShotChecks
    typeof(MainForm).GetField("store",Hidden)!.SetValue(main,store);Do("RefreshProfiles");
    // 개발용 포트 대신 기본 주소를 보인다(보이는 글만 바꾼다)
    All(main).OfType<InputBox>().First(b=>b.Box.AccessibleName=="OBS 브라우저 주소").Box.Text="http://127.0.0.1:18765/";
+   All(main).OfType<InputBox>().First(b=>b.Box.AccessibleName=="밴 화면 OBS 주소").Box.Text="http://127.0.0.1:18765/ban";
    var windows=Part<ComboBox>("windows");windows.Items.Clear();
    windows.Items.Add(Activator.CreateInstance(typeof(MainForm).GetNestedType("WindowItem",BindingFlags.NonPublic)!,IntPtr.Zero,"DJMAX RESPECT V")!);windows.SelectedIndex=0;
    // 개발용 빌드의 업데이트 줄 대신 배포판이 켤 때 확인한 뒤의 모습을 보인다
-   Part<Button>("updateCheck").Enabled=true;Do("Note","v1.2.0 · 최신 버전","dim");
+   Part<Button>("updateCheck").Enabled=true;Do("Note","v1.3.0 · 최신 버전","dim");
    // 01: 감지 중인 곡
    var session=Part<Session>("session");session.Running=true;
    Do("ShowSong",sweetSong,"8B","SC","노말판정",false);
@@ -225,6 +235,13 @@ static class PublicShotChecks
    session.Running=false;
   }
   finally{NetLinks.Source=realLinks;SenderFirewall.Reader=realReader;}
+  if(banShot!=null)
+  {   // 14: 점수표 창이 그리는 그림을 게임 화면에서 창이 놓이는 자리에 얹고 카드 줄만 자른다
+   using var screen=new Bitmap(banShot);var place=BanSheetArt.Place(new Rectangle(0,0,screen.Width,screen.Height));
+   using(var art=BanSheetArt.Draw(BanShotCells,place.Size))using(var g=Graphics.FromImage(screen))g.DrawImage(art,new Rectangle(place.Location,art.Size));
+   double k=screen.Width/1920.0;
+   Save(screen.Clone(new Rectangle((int)Math.Round(200*k),(int)Math.Round(344*k),(int)Math.Round(1650*k),(int)Math.Round(386*k)),screen.PixelFormat),folder,"14-ban-sheet",notes);
+  }
   File.WriteAllLines(Path.Combine(folder,"public-shots.txt"),notes);
  }
 }

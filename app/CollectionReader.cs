@@ -282,6 +282,20 @@ sealed class CollectionReader
   if(!judge.Likely.Contains(picked[0])){judge.ArtistDiffers=true;return judge;}
   Settle(judge,picked[0],shot);return judge;
  }
+ /// <summary>팩 선택 가져오기: 이름이 같은 곡들 가운데 고른 팩의 곡이 하나뿐이고 그 곡이 빈칸의 자리·카테고리와도 맞으면(Likely) 아티스트를 읽지 않고 그 곡으로 정한다.
+ /// 고른 팩의 곡이 둘 이상이거나 Likely 에 없으면 그대로 둔다: 읽기를 진행하는 쪽이 전처럼 아티스트를 읽어 정한다(다른 팩의 곡이면 거기서 드러난다).</summary>
+ public SongJudge Within(ShotRead shot,SongJudge judge,CollectionScope scope)
+ {
+  if(OnlyInside(judge,scope) is {} song)Settle(judge,song,shot);
+  return judge;
+ }
+ /// <summary>Within 의 규칙: 팩으로 정할 수 있는 곡(없으면 null). 받아 둔 판독으로 규칙만 견줘 볼 때도 쓴다(--collection-pack-rules)</summary>
+ public static Song? OnlyInside(SongJudge judge,CollectionScope scope)
+ {
+  if(!judge.NeedsArtist||judge.Song!=null)return null;
+  var inside=judge.Candidates.Where(scope.Has).ToList();
+  return inside.Count==1&&judge.Likely.Contains(inside[0])?inside[0]:null;
+ }
  static bool[] Plain(ShotRead shot){var plain=new bool[16];for(int i=0;i<16;i++)plain[i]=shot.Cells[i].Blank||shot.Cells[i].None||Clear(shot.Cells[i]);return plain;}
  static void Settle(SongJudge judge,Song song,ShotRead shot){judge.Song=song;judge.Sure=SureCells(shot);}
  /// <summary>칸마다 확실한가: 빈칸·또렷한 `-`·또렷한 숫자이고, 화면의 BEST 가 16칸의 최댓값과 맞는다. 곡을 정하지 못한 화면에서도 쓴다(읽기를 진행하는 쪽이 확인할 것의 수를 셀 때).</summary>

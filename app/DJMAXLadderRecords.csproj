@@ -26,6 +26,7 @@
   <EmbeddedResource Include="AppIcon.ico" LogicalName="LadderRecords.AppIcon.ico" />
   <Compile Remove="RecognitionFallback.cs;PlayTests.cs" />
   <None Update="overlay.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  <None Update="ban.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   <!-- 실행에 필요한 자료(곡 목록, 숫자 표본, 호환 DLL, 오디오 기준). runtime\ 의 구조 그대로 빌드 결과 폴더에 복사한다 -->
   <None Remove="runtime\**\*" />
   <Content Include="runtime\**\*" Link="%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

@@ -130,28 +130,34 @@ sealed class SongList:OwnerTable
 
 /// <summary>
 /// 곡 선택 창. 처음에는 후보(화면에서 확실히 읽은 패턴과 맞는 곡)를 보이고, '전체 곡에서 찾기…'를 누르면 같은 창이 검색으로 바뀐다(곡명·아티스트로 거른다.
-/// 패턴이 맞지 않는 곡도 고를 수 있다: 고른 뒤 검수 표에 패턴 경고가 뜬다). 곡이 골라져 있으면 '곡 선택 해제'가 보인다
+/// 패턴이 맞지 않는 곡도 고를 수 있다: 고른 뒤 검수 표에 패턴 경고가 뜬다). 곡이 골라져 있으면 '곡 선택 해제'가 보인다.
+/// 팩 선택으로 읽은 검수(scope)면 찾는 범위가 고른 팩의 곡이고, 찾을 때와 후보가 없을 때 아래에 '찾는 곡이 없으면' 안내가 보인다
 /// </summary>
 sealed class SongPicker:CompactDialog
 {
  public const int ContentWidth=580,MaxRows=6;
  public Song? Picked{get;private set;}
  public bool Cleared{get;private set;}
- readonly Catalog catalog;readonly SongList list=new();readonly InputBox search;readonly Label empty;readonly Control actions;
+ readonly Catalog catalog;readonly CollectionScope? scope;readonly SongList list=new();readonly InputBox search;readonly Label empty;readonly Control actions;readonly WordLabel? hint;
+ public const string FindAll="전체 곡에서 찾기…",FindInPack="선택한 팩에서 찾기…";
+ /// <summary>개발용 검사: 지금 보이는 '찾는 곡이 없으면' 안내(없으면 빈 글)</summary>
+ internal string HintText=>hintShown?hint!.Text:"";
+ bool hintShown;
  /// <summary>개발용 검사: 지금 검색 화면인가</summary>
  internal bool Searching{get;private set;}
  internal SongList List=>list;internal HintBox SearchBox=>search.Box;
- public SongPicker(Catalog catalog,IReadOnlyList<Song> candidates,Song? chosen):base("곡 선택")
+ public SongPicker(Catalog catalog,IReadOnlyList<Song> candidates,Song? chosen,CollectionScope? scope=null):base("곡 선택")
  {
-  this.catalog=catalog;StartPosition=FormStartPosition.CenterParent;
+  this.catalog=catalog;this.scope=scope;StartPosition=FormStartPosition.CenterParent;
   Body.Controls.Add(new SectionHeader("곡 선택"){Keyed=true,Width=ContentWidth,Margin=Padding.Empty});
   search=new InputBox(ContentWidth,"",60){Margin=new(0,12,0,0)};search.Box.Hint="곡명 또는 아티스트 검색";search.Box.AccessibleName="곡명 또는 아티스트 검색";search.Visible=false;Body.Controls.Add(search);
   list.Size=new(ContentWidth,SongList.RowHeight*Math.Clamp(candidates.Count,1,MaxRows)+2);list.Margin=new(0,10,0,0);Body.Controls.Add(list);
   empty=new Label(){Text="검색 결과가 없습니다.",AutoSize=true,Tag="dim",UseMnemonic=false,Margin=new(0,10,0,0)};Body.Controls.Add(empty);
   var row=new FlowLayoutPanel(){AutoSize=true,WrapContents=false,Margin=new(0,12,0,0)};
   var clear=new Button(){Text="곡 선택 해제",AutoSize=true,Margin=new(0,0,8,0)};clear.Click+=(_,_)=>{Cleared=true;DialogResult=DialogResult.OK;};clear.Visible=chosen!=null;
-  var find=new Button(){Text="전체 곡에서 찾기…",AutoSize=true,Margin=Padding.Empty};find.Click+=(_,_)=>Search();
+  var find=new Button(){Text=scope==null?FindAll:FindInPack,AutoSize=true,Margin=Padding.Empty};find.Click+=(_,_)=>Search();
   row.Controls.Add(clear);row.Controls.Add(find);actions=row;Body.Controls.Add(row);
+  if(scope!=null){hint=new WordLabel(CollectionReview.NotFoundIn(scope.Name),ContentWidth,9.75f,"dim"){Margin=new(0,12,0,0)};hintShown=candidates.Count==0;hint.Visible=hintShown;Body.Controls.Add(hint);}
   var close=new Button(){Text="닫기",DialogResult=DialogResult.Cancel};CancelButton=close;
   var footer=Parts.Footer(ContentWidth,close);footer.Margin=new(0,14,0,0);Body.Controls.Add(footer);
   list.Picked+=song=>{Picked=song;DialogResult=DialogResult.OK;};
@@ -162,12 +168,13 @@ sealed class SongPicker:CompactDialog
  internal void Search()
  {
   Searching=true;actions.Visible=false;search.Visible=true;list.Height=Theme.S(SongList.RowHeight)*MaxRows+2;Filter();search.Box.Focus();
+  if(hint!=null){hintShown=true;hint.Visible=true;}
   if(IsHandleCreated)PerformLayout();
  }
  void Filter()
  {
   string q=search.Box.Text.Trim().ToLowerInvariant();
-  var found=catalog.Songs.Where(s=>q.Length==0||($"{s.Name} {s.Artist}").ToLowerInvariant().Contains(q)).ToList();
+  var found=catalog.Songs.Where(s=>(scope==null||scope.Has(s))&&(q.Length==0||($"{s.Name} {s.Artist}").ToLowerInvariant().Contains(q))).ToList();
   list.Set(found);empty.Visible=found.Count==0;
  }
 }

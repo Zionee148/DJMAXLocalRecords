@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>LadderRecords</RootNamespace>
+  </PropertyGroup>
+
+  <!-- 제품의 판독기를 그대로 쓴다(사본을 두지 않는다) -->
+  <ItemGroup>
+    <Compile Include="..\..\app\ResultReader.cs" Link="ResultReader.cs" />
+  </ItemGroup>
+
+</Project>

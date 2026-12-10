@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>DJMAX Local Records 밴 화면 하드·맥스</title>
+<!-- 밴 화면 하드·맥스(코드의 이름은 밴 점수표)의 OBS 용 페이지(v1.3.0). 게임 영상만 잡는 방송에서 게임 소스와 같은 크기의 투명 브라우저 소스로 겹친다(http://127.0.0.1:포트/ban).
+     송출 PC 는 송출용 주소 아래(/o/<연결 키>/ban)에서 연다. 그래서 글꼴(fonts/)과 상태(ban-state)는 이 페이지가 열린 길 아래에서 찾는다.
+     자리는 1920×1080 게임 화면 기준이고 소스의 너비에 맞춰 늘린다. 치수와 색은 앱의 창(BanSheet.cs 의 BanSheetArt)과 같게 둔다. 고치면 둘 다 고친다.
+     상태는 /ban-state 에서 0.1초마다 받는다: {"open":true,"cells":[{"hard":…,"max":…,"failed":false,"hardDay":"yyyy-MM-dd"|null,"maxDay":…}|null ×5]} 또는 {"open":false}.
+     점수 아래에 그 기록을 낸 날을 보인다. 기록은 있는데 날이 null 이면 '날짜 미상' -->
+<style>
+@font-face{font-family:"LR-SUIT";font-weight:500;font-display:block;src:url(fonts/SUIT-Medium.ttf) format("truetype")}
+@font-face{font-family:"LR-SUIT";font-weight:700;font-display:block;src:url(fonts/SUIT-Bold.ttf) format("truetype")}
+@font-face{font-family:"LR-Oxanium";font-weight:200 800;font-display:block;src:url(fonts/Oxanium-Variable.woff2) format("woff2")}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.panel{position:absolute;top:452px;width:121px;height:96px;border-radius:5px;background:rgba(10,12,18,.882)}
+.panel.failed{display:flex;align-items:center;justify-content:center;font:500 14px/1 "LR-SUIT","Malgun Gothic",sans-serif;color:rgb(200,204,212);white-space:nowrap}
+.row{position:absolute;left:4px;width:108px;height:40px}
+.row.hard{top:4px}
+.row.max{top:52px}
+.tag{position:absolute;left:0;top:0;width:30px;height:40px;border-radius:3px;display:flex;align-items:center;justify-content:center;font:700 12px/1 "LR-SUIT","Malgun Gothic",sans-serif;color:#fff;white-space:nowrap}
+.hard .tag{background:rgb(183,12,66)}
+.max .tag{background:rgb(194,17,201)}
+.number{position:absolute;left:30px;right:0;top:1px;height:24px;display:flex;align-items:center;justify-content:flex-end;font:500 18px/1 "LR-Oxanium","LR-SUIT",sans-serif;color:#fff;white-space:nowrap}
+.number.none{height:40px;color:rgb(140,146,158)}
+.day{position:absolute;left:30px;right:0;top:24px;height:12px;display:flex;align-items:center;justify-content:flex-end;font:500 12px/1 "LR-Oxanium","LR-SUIT",sans-serif;color:rgb(150,156,168);white-space:nowrap}
+.day.unknown{font:500 11px/1 "LR-SUIT","Malgun Gothic",sans-serif}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+const stage=document.getElementById('stage');
+// 이 페이지가 열린 길: 원컴은 /, 송출 PC 는 /o/<연결 키>/
+const base=location.pathname.match(/^\/o\/[0-9a-f]{32}\//)?.[0]??'/';
+function fit(){stage.style.transform='scale('+innerWidth/1920+')';}
+addEventListener('resize',fit);fit();
+function draw(state){
+ stage.textContent='';
+ if(!state||!state.open||!Array.isArray(state.cells))return;
+ state.cells.forEach((cell,slot)=>{
+  if(!cell)return;   // 아직 못 정한 칸은 비워 둔다
+  const panel=document.createElement('div');panel.className='panel';panel.style.left=(420+320*slot)+'px';
+  if(cell.failed){panel.classList.add('failed');panel.textContent='인식 실패';}
+  else for(const [name,kind,value,day] of [['하드','hard',cell.hard,cell.hardDay],['맥스','max',cell.max,cell.maxDay]]){
+   const row=document.createElement('div');row.className='row '+kind;
+   const tag=document.createElement('span');tag.className='tag';tag.textContent=name;
+   const number=document.createElement('span');number.className='number'+(value==null?' none':'');number.textContent=value==null?'—':String(value);
+   row.append(tag,number);
+   if(value!=null){   // 기록을 낸 날. 기록은 있는데 날이 없으면 '날짜 미상'
+    const when=document.createElement('span');when.className='day'+(day?'':' unknown');when.textContent=day||'날짜 미상';
+    row.append(when);
+   }
+   panel.append(row);
+  }
+  stage.append(panel);
+ });
+}
+// 앱이 꺼졌거나 답이 1초 동안 없으면 점수표를 지운다(남아 있는 옛 점수표를 방송에 두지 않는다)
+const HOLD_MS=1000,TIMEOUT_MS=400;
+let lastPayload=null,lastOk=Date.now();
+async function tick(){
+ const abort=new AbortController(),limit=setTimeout(()=>abort.abort(),TIMEOUT_MS);
+ try{
+  const answer=await fetch(base+'ban-state',{cache:'no-store',signal:abort.signal});
+  const payload=await answer.text();
+  if(!answer.ok)throw new Error('refused');
+  if(payload!==lastPayload){draw(JSON.parse(payload));lastPayload=payload;}
+  lastOk=Date.now();
+ }catch{
+  if(lastPayload!==null&&Date.now()-lastOk>=HOLD_MS){lastPayload=null;draw(null);}
+ }finally{
+  clearTimeout(limit);
+  setTimeout(tick,100);
+ }
+}
+// 글꼴을 먼저 받아 둔 뒤에 그리기 시작한다(overlay.html 과 같다). 1.5초 안에 받지 못하면 그대로 시작한다
+const wanted=['500 10px "LR-SUIT"','700 10px "LR-SUIT"','500 10px "LR-Oxanium"'];
+(document.fonts?Promise.race([Promise.all(wanted.map(font=>document.fonts.load(font,'가A1'))),new Promise(resolve=>setTimeout(resolve,1500))]):Promise.resolve()).catch(()=>{}).then(tick);
+</script>
+</body>
+</html>

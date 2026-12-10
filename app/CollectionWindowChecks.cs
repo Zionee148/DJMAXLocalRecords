@@ -47,12 +47,28 @@ static class CollectionWindowChecks
      ("08-stop-pattern",w=>w.Done(Fake(ScanEnd.UnknownPattern,0,0,"Bang!!"))),
      ("09-too-many",w=>{var r=Fake(ScanEnd.TooMany,0,25,"Basement");w.Done(r);}),
      ("10-finished",w=>{var r=Fake(ScanEnd.Done,846,3,"Zeroize");w.Done(r);}),
+     // 팩 선택
+     ("24-ready-pack",w=>w.ChooseScope(CollectionPacks.Named("TECHNIKA TUNE Q"))),
+     ("25-ready-pack-all",w=>{w.ChooseScope(CollectionPacks.Named("RESPECT V"));w.ShowReady(CollectionWindow.NotPack("RESPECT V"));}),
+     ("26-ready-pack-wrong",w=>{w.ChooseScope(CollectionPacks.Named("RESPECT V"));w.ShowReady(CollectionWindow.WrongPack("RESPECT V","비상 ~Stay With Me~","RESPECT"));}),
+     ("27-ready-pack-empty",w=>{w.ChooseScope(CollectionPacks.Named("CLEARPASS+"));w.ShowReady(CollectionWindow.EmptyPack);}),
+     ("28-ready-pack-to-all",w=>{w.ChooseScope(CollectionPacks.Named("V EXTENSION 5"));w.ShowReady(CollectionWindow.PackToAll("V EXTENSION 5"));}),
+     ("29-finished-pack",w=>{var r=Fake(ScanEnd.Done,48,0,"Zeroize");r.Scope=CollectionPacks.Scope(catalog,CollectionPacks.Named("RESPECT V")!);w.Done(r);}),
     };
     foreach(var (name,set) in scenes)
     {
      using var window=new CollectionWindow(catalog,"기본"){FinishToFront=false};
      window.Show();set(window);Save(window,name+end);
      window.Close();
+    }
+    // 팩 고르기를 편 모습: 펼친 목록은 따로 뜨는 창이라 화면을 그대로 찍는다(창 아래로 넘치는 만큼 더 찍는다)
+    using(var window=new CollectionWindow(catalog,"기본"){FinishToFront=false,TopMost=true})
+    {
+     window.Show();window.ChooseScope(CollectionPacks.Named("RESPECT V"));for(int i=0;i<20;i++){Application.DoEvents();Thread.Sleep(5);}
+     window.Activate();window.PackComboForTest.DroppedDown=true;for(int i=0;i<60;i++){Application.DoEvents();Thread.Sleep(10);}
+     var area=new Rectangle(window.Left,window.Top,window.Width,window.Height+Theme.S(120));
+     using(var shot=new Bitmap(area.Width,area.Height)){using(var g=Graphics.FromImage(shot))g.CopyFromScreen(area.Location,Point.Empty,area.Size);shot.Save(Path.Combine(folder,"36-ready-pack-drop"+end+".png"));}
+     window.PackComboForTest.DroppedDown=false;window.Close();
     }
     // 전곡 읽기 완료: 목록은 Windows 의 목록(ListView)이라 창을 그림으로 옮기면 줄이 빠진다. 실제 화면을 찍는다
     var done=new (string Name,Action<CollectionWindow,RecordStore,Play>? Act)[]
@@ -72,6 +88,15 @@ static class CollectionWindowChecks
      File.AppendAllText(Path.Combine(folder,"fit.txt"),$"{name}{end}: {window.LastFit}"+Environment.NewLine);
      window.Close();
     }
+    // 선택한 팩 목록에 없던 곡: 두 곡(하나를 '기록 없음으로 처리'로 바꾼 모습)과 여러 곡(넘쳐서 굴리는 모습)
+    foreach(var (name,count,act) in new (string,int,Action<CollectionWindow>?)[]{("30-missing",2,null),("31-missing-picked",2,w=>w.CardsForTest[1].Pick(false)),("32-missing-many",9,null)})
+    {
+     var (store,outcome)=MissingSample(catalog,Path.Combine(Path.GetTempPath(),"djmax-missing-previews-"+Guid.NewGuid().ToString("N")),count);
+     using var window=new CollectionWindow(catalog,"기본",store){FinishToFront=false,TopMost=true};
+     window.Show();window.ShowDoneForTest(outcome);act?.Invoke(window);Shoot(window,Path.Combine(folder,name+end+".png"));
+     File.AppendAllText(Path.Combine(folder,"fit.txt"),$"{name}{end}: {window.Now} {window.MissingText}"+Environment.NewLine);
+     window.Close();
+    }
     // 판독 검수: 받아 둔 실제 화면(stills)이 있으면 그 화면으로 확인할 것을 만들어 찍는다
     string why="";var sample=stills==null?null:ReviewSample(catalog,stills,out why);
     if(stills!=null)File.AppendAllText(Path.Combine(folder,"fit.txt"),$"판독 검수 그림: {(sample==null?"만들지 못함 "+why:sample.Items.Count+"곡")}"+Environment.NewLine);
@@ -81,9 +106,11 @@ static class CollectionWindowChecks
      {
       ("17-review",(_,_)=>{}),
       ("18-review-notes",(w,r)=>{var g=w.ReviewForTest!.Groups.First(x=>x.NeedsSong&&x.Candidates.Count>0);w.Choose(g,r.Items.First(i=>i.Questions==0).Judge.Song);var line=w.LinesForTest.FirstOrDefault(l=>l.Input!=null);if(line!=null)line.Input!.Box.Text="0";}),
+      ("33-review-pack",(_,_)=>{}),   // 팩 선택의 판독 검수(아래 안내 글이 선택한 팩을 확인하라는 글). 그림용이라 범위에 곡 목록 전체를 넣는다
      };
      foreach(var (name,act) in review)
      {
+      sample.Scope=name=="33-review-pack"?new CollectionScope("V EXTENSION 5",catalog.Songs.Select(s=>s.Id)):null;
       var store=new RecordStore(Path.Combine(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"djmax-review-previews-"+Guid.NewGuid().ToString("N"))).FullName,"records.json"));
       using var window=new CollectionWindow(catalog,"기본",store){FinishToFront=false,TopMost=true};
       window.Show();window.ShowReviewForTest(sample);act(window,sample);Shoot(window,Path.Combine(folder,name+end+".png"));
@@ -92,6 +119,9 @@ static class CollectionWindowChecks
       {
        var group=window.ReviewForTest!.Groups.First(x=>x.NeedsSong&&x.Candidates.Count>0);
        using(var picker=new SongPicker(catalog,group.Candidates,null){TopMost=true}){picker.Show(window);Shoot(picker,Path.Combine(folder,"19-picker"+end+".png"));picker.Search();picker.SearchBox.Text="al";Shoot(picker,Path.Combine(folder,"20-picker-search"+end+".png"));picker.Close();}
+       var packScope=CollectionPacks.Scope(catalog,CollectionPacks.Named("RESPECT V")!);
+       using(var picker=new SongPicker(catalog,group.Candidates,null,packScope){TopMost=true}){picker.Show(window);picker.Search();picker.SearchBox.Text="al";Shoot(picker,Path.Combine(folder,"34-picker-pack-search"+end+".png"));picker.Close();}
+       using(var picker=new SongPicker(catalog,Array.Empty<Song>(),null,packScope){TopMost=true}){picker.Show(window);Shoot(picker,Path.Combine(folder,"35-picker-pack-empty"+end+".png"));picker.Close();}
        var withArtist=window.ReviewForTest.Groups.First(x=>x.Item.ArtistScreen!=null);var row=withArtist.Rows[0];
        var shots=new List<CaptureViewer.Shot>{new(withArtist.Item.Screen!,"점수표",null),new(withArtist.Item.ArtistScreen!,"다음 곡으로 이동 후 · 오른쪽 곡 목록","이 장면의 점수표는 다른 곡입니다.")};
        using(var viewer=new CaptureViewer(row.Pattern,row.Kind==ReviewKind.Song&&int.TryParse(row.Read,out int v)?$"{v:N0}":"—",shots){TopMost=true})
@@ -196,17 +226,20 @@ static class CollectionWindowChecks
  {
   var data=CollectionData.Load();var all=CollectionScanChecks.Load(catalog,folder,listPath,first,last);var part=all.GetRange(0,40);
   var notes=new List<string>();int failed=0;void Check(bool ok,string name){if(!ok)failed++;notes.Add((ok?"PASS: ":"FAIL: ")+name);}
-  (CollectionWindow.Stage Stage,ScanResult? Result,string Shown,CollectionScanChecks.FakeGame Game,int Updates) Run(List<CollectionScanChecks.FakeSong> songs,int start,Action<CollectionScanChecks.FakeGame>? script=null,bool held=false)
+  var lastSeen=new HashSet<string>();   // 가장 최근에 돌린 읽기 동안 창에 보인 글
+  // pack 을 주면 준비 화면에서 '팩 선택'으로 그 카테고리를 고르고, 가짜 게임의 필터 자리에서 ALL 을 지운다(다른 카테고리)
+  (CollectionWindow.Stage Stage,ScanResult? Result,string Shown,CollectionScanChecks.FakeGame Game,int Updates) Run(List<CollectionScanChecks.FakeSong> songs,int start,Action<CollectionScanChecks.FakeGame>? script=null,bool held=false,CollectionPack? pack=null)
   {
-   var game=new CollectionScanChecks.FakeGame(songs,data,start);script?.Invoke(game);
+   var game=new CollectionScanChecks.FakeGame(songs,data,start);if(pack!=null)game.NoFilter=true;script?.Invoke(game);
    using var window=new CollectionWindow(catalog,"기본"){FinishToFront=false,WorldForTest=()=>game,KeysHeldForTest=held?()=>true:null};
    ScanResult? got=null;window.Finished+=r=>got=r;
    window.Show();for(int i=0;i<10;i++){Application.DoEvents();Thread.Sleep(5);}
+   if(pack!=null)window.ChooseScope(pack);
    window.Start();int updates=0;var seen=new HashSet<string>();
    var clock=System.Diagnostics.Stopwatch.StartNew();
    while(window.Now is CollectionWindow.Stage.Climbing or CollectionWindow.Stage.Reading&&clock.Elapsed.TotalMinutes<10){Application.DoEvents();Thread.Sleep(2);string text=Texts(window);if(seen.Add(text))updates++;}
    for(int i=0;i<10;i++){Application.DoEvents();Thread.Sleep(5);}
-   string shown=Texts(window);var stage=window.Now;window.Close();
+   string shown=Texts(window)+(pack==null?string.Empty:" | 머리글: "+window.HeadsText);var stage=window.Now;window.Close();lastSeen=seen;
    return(stage,got,shown,game,updates);
   }
   var (stage,result,shown,game,updates)=Run(part,20);
@@ -247,6 +280,136 @@ static class CollectionWindowChecks
   int other=Enumerable.Range(0,part.Count).First(i=>Enumerable.Range(0,16).Any(c=>(part[i].Cell(c)=="")!=(part[12].Cell(c)=="")));
   (stage,result,shown,game,_)=Run(part,0,x=>x.TableOf[12]=other);
   Check(stage==CollectionWindow.Stage.Stopped&&shown.Contains("게임에 표시된 패턴과 프로그램의 곡 목록이 일치하지 않습니다.")&&shown.Contains(data.TitleOf(part[12].Song))&&shown.Contains("업데이트 확인"),$"패턴이 곡 목록과 다르면 그 곡과 업데이트 확인을 보인다 [{Short(shown)}]");
+  // ── 팩 선택: 준비 화면에서 범위를 고르고, 고른 카테고리의 목록을 읽는다. 끝 처리의 글, 선택한 팩 목록에 없던 곡의 검수, 적용의 범위 ──
+  {
+   var rvPack=CollectionPacks.Named("RESPECT V")!;var rvScope=CollectionPacks.Scope(catalog,rvPack);
+   bool Single(Song s)=>catalog.Songs.Count(o=>data.TitleOf(o)==data.TitleOf(s))==1;   // 이름이 같은 곡이 없는 곡만 쓴다(아티스트를 읽는 대본은 가짜 게임 검사가 본다)
+   var rv=all.Where(s=>rvScope.Has(s.Song)&&Single(s.Song)).Take(12).ToList();var outside=all.Where(s=>CollectionPacks.Of(s.Song.Pack)?.Name=="RESPECT"&&Single(s.Song)).Take(2).ToList();
+   void Pump(){for(int i=0;i<10;i++){Application.DoEvents();Thread.Sleep(5);}}
+   void Wait(CollectionWindow w){var clock=System.Diagnostics.Stopwatch.StartNew();while(w.Now is CollectionWindow.Stage.Climbing or CollectionWindow.Stage.Reading&&clock.Elapsed.TotalMinutes<10){Application.DoEvents();Thread.Sleep(2);}Pump();}
+   using(var window=new CollectionWindow(catalog,"기본"){FinishToFront=false})
+   {
+    window.Show();Pump();
+    string before=window.ReadyText;window.ChooseScope(rvPack);string picked=window.ReadyText,pickedShown=Texts(window);
+    window.ChooseScope(CollectionPacks.Named("TECHNIKA TUNE Q"));string longest=window.ReadyText;
+    var widths=new List<(int Path,int Room,int Window)>();int room=(int)Math.Round(CollectionWindow.ContentWidth*Theme.Scale);
+    foreach(var each in CollectionPacks.All.Append(null)){window.ChooseScope(each);Pump();widths.Add((window.PathWidthForTest,room,window.Width));}
+    string after=window.ReadyText;window.Close();
+    Check(before==after&&before==$"{CollectionWindow.ReadyAll} | ALL | 팩 고르기 숨김"&&picked==$"{CollectionWindow.ReadyPack} | RESPECT V | 팩 RESPECT V"&&longest.EndsWith("| TECHNIKA TUNE Q | 팩 TECHNIKA TUNE Q")&&pickedShown.Contains("Space로 상세 점수 화면을 열고, 좌우 방향키로 카테고리를 바꿉니다.")&&widths.All(w=>w.Path<=w.Room&&w.Window==widths[0].Window),
+     $"준비 화면: '전체 가져오기'면 ALL, '팩 선택'이면 고른 카테고리의 목록을 열라고 안내하고 Space·좌우 방향키 조작을 적는다. 어느 카테고리를 골라도 경로 줄이 내용의 너비 안이고 창의 너비가 그대로다(경로의 너비 {string.Join(" ",widths.Select(w=>w.Path))} / 내용 {widths[0].Room}) [{before} → {picked} → {after}]");
+   }
+   // 펼친 팩 목록(27줄)은 따로 뜨는 창이다: 창을 화면의 위·가운데·아래에 두고 펴서 목록이 놓인 자리를 잰다
+   using(var window=new CollectionWindow(catalog,"기본"){FinishToFront=false,TopMost=true})
+   {
+    window.Show();window.ChooseScope(rvPack);Pump();
+    var work=Screen.FromControl(window).WorkingArea;var combo=window.PackComboForTest;var drops=new List<string>();bool inside=true;
+    // 마지막 경우는 줄을 키워 목록이 상자의 위에도 아래에도 다 들어가지 않게 만든 것이다(작은 화면이나 큰 표시 크기에서 생기는 일)
+    int count=combo.Items.Count,line=combo.ItemHeight;
+    foreach(var (name,where,tall) in new[]{("위",0.0,0),("가운데",0.5,0),("아래",1.0,0),("가운데·줄을 키움",0.5,work.Height*2/3/count)})
+    {
+     if(tall>0)combo.ItemHeight=tall;
+     window.Top=work.Top+(int)((work.Height-window.Height)*where);Pump();
+     if(tall>0){window.Top+=work.Top+work.Height/2-combo.PointToScreen(Point.Empty).Y;Pump();}
+     window.Activate();combo.DroppedDown=true;for(int i=0;i<40;i++){Application.DoEvents();Thread.Sleep(10);}
+     var info=new ComboInfo{Size=System.Runtime.InteropServices.Marshal.SizeOf<ComboInfo>()};RawRect list=default;
+     bool got=GetComboBoxInfo(combo.Handle,ref info)&&GetWindowRect(info.List,out list);
+     combo.DroppedDown=false;Pump();
+     int box=combo.PointToScreen(Point.Empty).Y,rows=(list.Bottom-list.Top)/Math.Max(1,combo.ItemHeight);
+     inside&=got&&list.Top>=work.Top&&list.Bottom<=work.Bottom&&rows>=8;
+     drops.Add($"{name}(상자 {box}~{box+combo.Height}, 한 줄 {combo.ItemHeight}): 목록 {list.Top}~{list.Bottom}({rows}줄)");
+    }
+    window.Close();
+    Check(inside,$"펼친 팩 목록({count}개, 한 줄 {line})은 창을 화면의 위·가운데·아래 어디에 두어도, 목록이 위아래 어느 쪽에도 다 들어가지 않을 만큼 길어도 작업 영역({work.Top}~{work.Bottom}) 안에 놓인다 [{string.Join(" / ",drops)}]");
+   }
+   (stage,result,shown,game,_)=Run(rv,5,pack:rvPack);
+   Check(stage==CollectionWindow.Stage.Finished&&result!=null&&result.Items.Count==rv.Count&&result.Questions==0&&result.Scope?.Name=="RESPECT V"&&shown.Contains("RESPECT V 읽기 완료")&&shown.Contains($"{rv.Count}곡을 읽었습니다.")&&lastSeen.Any(t=>t.Contains("RESPECT V 목록의 첫 곡으로 이동 중입니다.")),
+    $"팩 선택(RESPECT V)으로 {rv.Count}곡을 끝까지 읽으면 'RESPECT V 읽기 완료'(읽는 동안 'RESPECT V 목록의 첫 곡으로 이동 중') [{Short(shown)}]");
+   (stage,result,shown,game,_)=Run(rv,5,x=>x.NoFilter=false,pack:rvPack);
+   Check(stage==CollectionWindow.Stage.Ready&&result==null&&shown.Contains(CollectionWindow.NotPack("RESPECT V"))&&game.Downs+game.Ups==0,$"팩 선택인데 게임의 카테고리가 ALL 이면 키를 보내지 않고 시작 대기에 까닭을 보인다 [{Short(shown)}]");
+   var mixed=rv.Take(3).Append(outside[0]).Concat(rv.Skip(3)).ToList();
+   (stage,result,shown,game,_)=Run(mixed,0,pack:rvPack);
+   Check(stage==CollectionWindow.Stage.Ready&&result==null&&shown.Contains(CollectionWindow.WrongPack("RESPECT V",outside[0].Song.Name,"RESPECT"))&&!game.AnyHeld,$"다른 팩의 곡이 나오면 시작 대기로 돌아가 그 곡과 카테고리를 보인다 [{Short(shown)}]");
+   (stage,result,shown,game,_)=Run(rv,0,x=>x.FilterOnAt=5,pack:rvPack);
+   Check(stage==CollectionWindow.Stage.Ready&&result==null&&shown.Contains(CollectionWindow.PackToAll("RESPECT V"))&&!game.AnyHeld,$"팩 선택으로 읽는 동안 카테고리가 ALL 이 되면 시작 대기로 돌아가 까닭을 보인다 [{Short(shown)}]");
+   (stage,result,shown,game,_)=Run(rv,5,x=>{x.NoList=true;x.NoSong=true;},pack:rvPack);
+   Check(stage==CollectionWindow.Stage.Ready&&result==null&&shown.Contains(CollectionWindow.EmptyPack)&&game.Downs==0&&!game.AnyHeld,$"팩 선택: 빈 카테고리는 읽지 않고 시작 대기에 '플레이한 곡이 없습니다'를 보인다 [{Short(shown)}]");
+   // 선택한 팩 목록에 없던 곡: 고른 팩의 곡인데 게임 목록에 나오지 않았고 노말판정 기록이 있다. 다른 팩의 기록은 후보에도 오르지 않는다
+   {
+    string dir=Path.Combine(Path.GetTempPath(),"djmax-pack-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);var store=new RecordStore(Path.Combine(dir,"records.json"));
+    var listed=rv.Take(8).ToList();var hidden=catalog.Songs.Where(s=>rvScope.Has(s)&&listed.All(f=>f.Song.Id!=s.Id)).Take(2).ToList();var far=outside[0].Song;
+    Selection K(Song s){var c=s.Charts[0];return new(s.Id,c.Button,c.Pattern,"노말",0);}
+    store.Import(new Dictionary<Selection,decimal>{[K(hidden[0])]=98.50m,[K(far)]=97.00m});
+    var manual=store.Add(K(hidden[1]),987654,new DateTime(2026,11,20,12,0,0,DateTimeKind.Utc),PlaySource.Manual);
+    string Far()=>string.Join(";",store.Active.Plays.Where(p=>!rvScope.Has(CollectionOutcome.SongOf(p.Key))).Select(p=>p.ToString()));string farBefore=Far();
+    int scores=listed.Sum(s=>Enumerable.Range(0,16).Count(i=>s.Cell(i).Length>1&&s.Cell(i).All(char.IsAsciiDigit)));
+    CollectionSaveResult? saved=null;var hook=GuideDialog.Hook;GuideDialog.Hook=_=>0;
+    try
+    {
+     using(var window=new CollectionWindow(catalog,"기본",store){FinishToFront=false,WorldForTest=()=>new CollectionScanChecks.FakeGame(listed,data,3){NoFilter=true}})
+     {
+      window.Applied+=r=>saved=r;window.Show();Pump();window.ChooseScope(rvPack);window.Start();Wait(window);
+      var cards=window.CardsForTest.ToList();string text=window.MissingText;
+      Check(window.Now==CollectionWindow.Stage.Missing&&cards.Count==2&&cards.All(c=>c.Song.Keep)&&text.Contains("선택한 팩 목록에 없던 곡 (2곡)")&&text.Contains("기존 기록 유지 2곡 · 컬렉션에 기록 없음으로 처리 0곡")&&text.Contains("RESPECT V 목록에서 이 곡을 찾지 못했습니다. LR에 저장된 노말판정 기록을 확인해 주세요.")&&text.Contains("98.50%")&&text.Contains("987,654점")&&!text.Contains(far.Name)&&window.BackFromMissingButton is {Visible:false},
+       $"목록에 나오지 않은 고른 팩의 곡 둘(V아카이브 한 줄, 직접 저장 한 줄)이 '선택한 팩 목록에 없던 곡'에 오르고 기본은 기존 기록 유지. 다른 팩의 곡은 오르지 않는다 [{Short(text)}]");
+      if(cards.Count==2)
+      {
+       var vCard=cards.Single(c=>c.Song.Song.Id==hidden[0].Id);var mCard=cards.Single(c=>c.Song.Song.Id==hidden[1].Id);
+       window.ConfirmMissing();Pump();
+       Check(window.Now==CollectionWindow.Stage.Complete&&window.HeadsText.Contains("RESPECT V 읽기 완료")&&window.DoneText.Contains($"추가 {scores}건")&&window.DoneText.Contains("삭제 예정 0건")&&!window.HeaderFor(DoneKind.VArchive).Visible&&!window.HeaderFor(DoneKind.Higher).Visible&&window.BackFromDone is {Visible:true},
+        $"둘 다 유지하면 삭제 후보가 없다(유지한 곡의 줄도, 다른 팩의 V아카이브 줄도 오르지 않는다) [{window.HeadsText} / {window.DoneText}]");
+       window.BackToReview();
+       Check(window.Now==CollectionWindow.Stage.Missing&&window.CardsForTest.Count==2&&window.CardsForTest.All(c=>c.Song.Keep),"완료 화면의 '검수로 돌아가기'는 목록에 없던 곡의 화면으로 돌아간다(고른 것은 그대로)");
+       vCard.Pick(false);
+       Check(window.MissingText.Contains("기존 기록 유지 1곡 · 컬렉션에 기록 없음으로 처리 1곡")&&vCard.Text.EndsWith("선택: "+CollectionMissing.DropText)&&mCard.Text.EndsWith("선택: "+CollectionMissing.KeepText),$"곡마다 한 번 고른다 [{window.MissingText}]");
+       window.ConfirmMissing();Pump();
+       Check(window.Now==CollectionWindow.Stage.Complete&&window.DoneText.Contains("삭제 예정 1건")&&window.HeaderFor(DoneKind.VArchive) is {Visible:true,Count:1}&&!window.HeaderFor(DoneKind.Higher).Visible,$"기록 없음으로 처리한 곡의 V아카이브 줄만 일괄 삭제에 오른다 [{window.DoneText}]");
+       window.BackToReview();mCard.Pick(false);window.ConfirmMissing();Pump();var higher=window.HeaderFor(DoneKind.Higher);
+       Check(window.DoneText.Contains("삭제 예정 1건")&&higher.Visible&&higher.Count==1&&higher.Check==CheckState.Unchecked,$"직접 저장한 곡도 기록 없음으로 처리하면 그 판이 높은 기록의 개별 선택에 오르고 기본은 고르지 않는다 [{window.DoneText}]");
+       window.BackToReview();mCard.Pick(true);window.ConfirmMissing();Pump();window.Apply();Pump();
+       Check(saved is {State:CollectionSave.Saved,Deleted:1}&&saved.Added==scores&&window.IsDisposed&&!store.Active.Plays.Any(p=>p.Key==K(hidden[0]).Key)&&store.Active.Plays.Contains(manual)&&Far()==farBefore,
+        $"적용하면 기록 없음으로 처리한 곡의 V아카이브 줄만 지워지고, 유지한 곡의 판과 다른 팩의 줄은 그대로다(추가 {saved?.Added}, 삭제 {saved?.Deleted})");
+       store.Undo();
+      }
+     }
+     // 판독 검수를 거친 경우: 확인 → 목록에 없던 곡 → '검수로 돌아가기'로 판독 검수. 검수의 안내 글과 곡 선택 창은 선택한 팩 안으로
+     int cell=Enumerable.Range(0,16).First(c=>listed[1].Cell(c).Length>1);
+     var blurred=new CollectionScanChecks.FakeGame(listed,data,0){NoFilter=true};blurred.Cover[1]=(cell,0);
+     using(var window=new CollectionWindow(catalog,"기본",store){FinishToFront=false,WorldForTest=()=>blurred})
+     {
+      window.Show();Pump();window.ChooseScope(rvPack);window.Start();Wait(window);
+      var line=window.LinesForTest.FirstOrDefault(l=>l.Input!=null);
+      Check(window.Now==CollectionWindow.Stage.Review&&line!=null&&window.ReviewForTest?.Scope?.Name=="RESPECT V"&&window.ReviewForTest.NotFoundText==CollectionReview.NotFoundIn("RESPECT V"),$"팩 선택에서 확인할 것이 있으면 판독 검수(찾는 곡이 없을 때의 안내는 선택한 팩을 확인하라는 글) [{window.ReviewText}]");
+      if(line!=null)
+      {
+       line.Input!.Box.Text=listed[1].Cell(cell);window.ConfirmReview();Pump();
+       Check(window.Now==CollectionWindow.Stage.Missing&&window.CardsForTest.Count==2&&window.BackFromMissingButton is {Visible:true,Text:"검수로 돌아가기"},$"판독 검수를 확인하면 목록에 없던 곡의 화면으로 가고 '검수로 돌아가기'가 있다 [{window.MissingText}]");
+       window.CardsForTest[0].Pick(false);window.BackFromMissing();
+       Check(window.Now==CollectionWindow.Stage.Review&&window.CardsForTest.Count==0&&line.Input.Box.Text==listed[1].Cell(cell),"'검수로 돌아가기'를 누르면 적은 값이 그대로인 판독 검수로 돌아가고, 목록에 없던 곡에서 고른 것은 버린다");
+       window.ConfirmReview();Pump();
+       Check(window.Now==CollectionWindow.Stage.Missing&&window.CardsForTest.Count==2&&window.CardsForTest.All(c=>c.Song.Keep),"다시 확인하면 목록에 없던 곡을 새로 셈한다(기본은 기존 기록 유지)");
+      }
+      using(var picker=new SongPicker(catalog,Array.Empty<Song>(),null,rvScope))
+      {
+       picker.Show(window);Pump();string opened=Texts(picker),hint=picker.HintText;picker.Search();picker.SearchBox.Text=far.Name;Pump();bool none=picker.List.Songs.All(s=>rvScope.Has(s))&&!picker.List.Songs.Any(s=>s.Id==far.Id);
+       picker.SearchBox.Text=rv[0].Song.Name;Pump();bool found=picker.List.Songs.Any(s=>s.Id==rv[0].Song.Id)&&picker.List.Songs.All(s=>rvScope.Has(s));
+       Check(opened.Contains(SongPicker.FindInPack)&&!opened.Contains(SongPicker.FindAll)&&hint==CollectionReview.NotFoundIn("RESPECT V")&&picker.HintText==hint&&none&&found,$"곡 선택 창(팩 선택): '선택한 팩에서 찾기…'로 고른 팩의 곡만 나오고, 아래에 팩과 업데이트 확인의 안내가 있다 [{hint}]");
+       picker.Close();
+      }
+      window.CancelDone();
+     }
+     // 목록에 없던 곡이 없으면(나오지 않은 곡에 기록이 없다) 그 화면을 건너뛴다
+     var bare=new RecordStore(Path.Combine(Directory.CreateDirectory(Path.Combine(dir,"bare")).FullName,"records.json"));
+     using(var window=new CollectionWindow(catalog,"기본",bare){FinishToFront=false})
+     {
+      window.Show();Pump();var o=new CollectionOutcome{ProfileId=bare.Active.Id,Scope=rvScope};o.Seen.Add(listed[0].Song.Id);o.Values[K(listed[0].Song).Key]=900000;window.ShowDoneForTest(o);Pump();
+      Check(window.Now==CollectionWindow.Stage.Complete&&window.MissingForTest==null&&window.BackFromDone is {Visible:false}&&window.HeadsText.Contains("RESPECT V 읽기 완료"),$"목록에 없던 곡이 없으면 바로 완료 화면 [{window.DoneText}]");
+      window.Close();
+     }
+    }
+    finally{GuideDialog.Hook=hook;}
+    try{Directory.Delete(dir,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+   }
+  }
   // ── 전곡 읽기 완료: 가짜 게임으로 끝까지 읽은 뒤 완료 화면, 고르고 적용, 재확인, 저장 실패, 변경 0건, 취소 ──
   {
    string dir=Path.Combine(Path.GetTempPath(),"djmax-done-"+Guid.NewGuid().ToString("N"));
@@ -492,6 +655,29 @@ static class CollectionWindowChecks
   o.Values[K(0).Key]=990500;o.Values[K(1).Key]=null;o.Values[K(2).Key]=978000;o.Values[K(3).Key]=997654;o.Values[K(4).Key]=998764;o.Values[K(5).Key]=null;o.Values[K(6).Key]=995220;o.Values[K(7).Key]=983086;
   return(store,o,edit);
  }
+ /// <summary>
+ /// '선택한 팩 목록에 없던 곡'의 그림에 쓸 기록과 읽은 값: VARIETY 의 곡 가운데 제목이 가장 긴 곡과 그 다음 곡들을 게임 목록에 나오지 않은 곡으로 둔다.
+ /// 곡마다 번갈아 V아카이브 두 줄과 직접 저장, 옛 RATE 한 줄, 직접 저장과 노말에 반영된 하드판정 판
+ /// </summary>
+ static (RecordStore Store,CollectionOutcome Outcome) MissingSample(Catalog catalog,string folder,int count)
+ {
+  Directory.CreateDirectory(folder);var store=new RecordStore(Path.Combine(folder,"records.json"));
+  var pack=CollectionPacks.Named("VARIETY")!;var scope=CollectionPacks.Scope(catalog,pack);
+  var inPack=CollectionPacks.Songs(catalog,pack).Where(s=>s.Charts.Count>=3).ToList();var longest=inPack.OrderByDescending(s=>s.Name.Length).First();
+  var absent=inPack.Where(s=>s!=longest).Take(count-1).Prepend(longest).ToList();
+  Selection K(Song s,int chart,string judge="노말"){var c=s.Charts[chart];return new(s.Id,c.Button,c.Pattern,judge,0);}
+  var t=new DateTime(2026,11,20,12,0,0,DateTimeKind.Utc);var profile=store.Active;
+  for(int i=0;i<absent.Count;i++)
+  {
+   var s=absent[i];
+   if(i%3==0){store.Import(new Dictionary<Selection,decimal>{[K(s,0)]=98.50m,[K(s,1)]=97.12m});store.Add(K(s,0),991200,t.AddHours(i),PlaySource.Manual);}
+   else if(i%3==1){profile=store.Active;profile.Plays.Add(new Play(profile.NextSeq++,K(s,2).Key,975300,null,PlaySource.OldRate));store.Save();}
+   else{store.Add(K(s,0),987654,t.AddHours(i),PlaySource.Manual);store.Add(K(s,1,"하드"),999231,t.AddHours(i+1));}
+  }
+  var o=new CollectionOutcome{ProfileId=store.Active.Id,Scope=scope};
+  foreach(var s in inPack.Where(s=>!absent.Contains(s))){o.Seen.Add(s.Id);o.Values[K(s,0).Key]=983086;}
+  return(store,o);
+ }
  static string Short(string text)=>text.Length>260?text[..260]+"…":text;
  /// <summary>창에서 지금 보이는 글(보이는 컨트롤만)</summary>
  static string Texts(Control root)
@@ -599,6 +785,9 @@ static class CollectionWindowChecks
  [System.Runtime.InteropServices.DllImport("user32.dll")]static extern bool GetClientRect(IntPtr window,out RawRect rect);
  [System.Runtime.InteropServices.DllImport("user32.dll")]static extern bool ClientToScreen(IntPtr window,ref RawPoint point);
  struct RawRect{public int Left,Top,Right,Bottom;}
+ [System.Runtime.InteropServices.DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr window,out RawRect rect);
+ [System.Runtime.InteropServices.DllImport("user32.dll")]static extern bool GetComboBoxInfo(IntPtr combo,ref ComboInfo info);
+ struct ComboInfo{public int Size;public RawRect Item,Button;public int ButtonState;public IntPtr Combo,Edit,List;}
  struct RawPoint{public int X,Y;}
  static void SaveRaw(IntPtr window,string path){using var raw=RawShot(window);raw?.Save(path,System.Drawing.Imaging.ImageFormat.Png);}
  static Bitmap? RawShot(IntPtr window)

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Windows: 다른 크기의 게임 화면 흉내(BAN_VIA)가 앱과 같은 GDI+ 로 화면을 키운다 -->
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>LadderRecords</RootNamespace>
+  </PropertyGroup>
+
+  <!-- 제품의 판독기를 그대로 쓴다(사본을 두지 않는다) -->
+  <ItemGroup>
+    <Compile Include="..\..\app\BanReader.cs" Link="BanReader.cs" />
+  </ItemGroup>
+
+  <!-- 제품이 싣는 재킷 본과 곡 목록(제품과 같은 자리: 실행 파일 옆 data\) -->
+  <ItemGroup>
+    <None Include="..\..\app\runtime\data\ban-jackets.bin" Link="data\ban-jackets.bin" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\app\runtime\data\catalog.json" Link="data\catalog.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

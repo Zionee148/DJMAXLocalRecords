@@ -35,9 +35,9 @@ enum ScanEnd
  NoScreen,
  /// <summary>MUSIC DATA 화면이 아니다.</summary>
  WrongScreen,
- /// <summary>MUSIC DATA 화면인데 고른 필터가 ALL 이 아니다(그 필터의 곡만 읽힌다). 키를 보내지 않았다.</summary>
+ /// <summary>전체 가져오기: MUSIC DATA 화면인데 고른 카테고리가 ALL 이 아니다(그 카테고리의 곡만 읽힌다). 키를 보내지 않았다.</summary>
  NotAll,
- /// <summary>읽는 동안 고른 필터가 ALL 이 아니게 됐다(게임에서 Space 를 눌렀다). 끝까지 읽은 결과가 아니다.</summary>
+ /// <summary>읽는 동안 고른 카테고리가 바뀌었다(게임에서 ←·→ 를 눌렀다). 전체 가져오기에서는 ALL 이 아니게 된 것, 팩 선택에서는 ALL 이 된 것이다. 끝까지 읽은 결과가 아니다.</summary>
  FilterChanged,
  /// <summary>시작 단축키를 한도(3초)가 지나도록 누르고 있었다. 키를 보내지 않았다(누른 채 보내는 ↑ 는 게임에 Ctrl+↑ 로 들어간다). 창이 정한다.</summary>
  KeysHeld,
@@ -51,6 +51,10 @@ enum ScanEnd
  UnknownPattern,
  /// <summary>확인할 것이 허용 수를 넘었다.</summary>
  TooMany,
+ /// <summary>팩 선택: MUSIC DATA 화면인데 고른 카테고리가 ALL 이다. 키를 보내지 않았다.</summary>
+ NotPack,
+ /// <summary>팩 선택: 고른 팩의 곡이 아닌 곡이 나왔다(게임의 카테고리가 고른 팩과 다르거나 읽는 동안 바뀌었다). 끝까지 읽은 결과가 아니다.</summary>
+ WrongPack,
 }
 /// <summary>곡 하나의 결과. Judge.Song 이 없으면 곡을 정하지 못한 것이고 Sure 가 거짓인 칸은 값을 쓰지 않는다.</summary>
 sealed class ScanItem
@@ -82,6 +86,10 @@ sealed class ScanResult
 {
  public ScanEnd End;public string Detail="";public List<ScanItem> Items=new();
  public int Questions,Allowed;public double Seconds;
+ /// <summary>팩 선택으로 읽었으면 그 범위(전체 가져오기는 null). 검수와 적용이 이 범위 안에서만 셈한다</summary>
+ public CollectionScope? Scope;
+ /// <summary>다른 팩의 곡이 나와 멈췄을 때(WrongPack) 그 곡의 카테고리 이름. 정하지 못했으면 null</summary>
+ public string? OtherPack;
  /// <summary>마지막으로 확인한 곡의 이름(중단 화면이 보인다). 곡을 정했으면 곡 목록의 이름, 아니면 읽은 제목이다. 또렷하게 읽은 곡이 없으면 null</summary>
  public string? LastTitle;
  /// <summary>곡 선택의 확인과 점수 칸의 확인으로 나눈 수(허용 수를 넘어 멈췄을 때 보인다)</summary>
@@ -126,6 +134,8 @@ sealed class CollectionScan
  public const int ShownInk=100;
 
  readonly CollectionReader reader;readonly IScanWorld world;readonly ScanResult result=new();
+ /// <summary>팩 선택으로 읽는 범위. null 이면 전체 가져오기(ALL)</summary>
+ readonly CollectionScope? scope;
  /// <summary>곡 하나를 읽을 때마다 지금까지 읽은 곡 수와 그 곡의 이름을 알린다(진행 화면). 첫 알림이 오기 전까지는 첫 곡으로 올라가는 중이다</summary>
  public Action<int,string>? Progress{get;set;}
  /// <summary>첫 곡으로 가기와 목록의 끝에서 무엇을 보고 정했는지 적는다(개발용 도구가 받는다. 제품에서는 비어 있다)</summary>
@@ -145,7 +155,7 @@ sealed class CollectionScan
   public Mask List=>list??=CollectionScreen.ListSign(Frame);
  }
 
- public CollectionScan(CollectionReader reader,IScanWorld world,int allowed){this.reader=reader;this.world=world;result.Allowed=allowed;}
+ public CollectionScan(CollectionReader reader,IScanWorld world,int allowed,CollectionScope? scope=null){this.reader=reader;this.world=world;this.scope=scope;result.Allowed=allowed;result.Scope=scope;}
  /// <summary>허용 수: 곡 목록 전체의 패턴 수 × 0.2%, 소수점 아래 버림(12,468패턴이면 24).</summary>
  public static int Allowed(Catalog catalog)=>catalog.Songs.Sum(s=>s.Charts.Count())*2/1000;
 
@@ -156,7 +166,8 @@ sealed class CollectionScan
   {
    var opening=See();
    if(!CollectionScreen.IsMusicData(opening.Frame))throw new Stop(ScanEnd.WrongScreen,"MUSIC DATA 화면이 아니다");
-   if(!CollectionScreen.IsAll(opening.Frame))throw new Stop(ScanEnd.NotAll,$"고른 필터가 ALL 이 아니다(그림과 다른 화소 {CollectionScreen.FilterDiffer(opening.Frame)})");
+   if(scope==null){if(!CollectionScreen.IsAll(opening.Frame))throw new Stop(ScanEnd.NotAll,$"고른 필터가 ALL 이 아니다(그림과 다른 화소 {CollectionScreen.FilterDiffer(opening.Frame)})");}
+   else if(CollectionScreen.IsAll(opening.Frame))throw new Stop(ScanEnd.NotPack,$"팩 선택({scope.Name})인데 고른 카테고리가 ALL 이다");
    GoFirst();
    while(true)
    {
@@ -171,15 +182,16 @@ sealed class CollectionScan
     if(!moved)break;
    }
    // 목록의 끝으로 보았다: 그 화면에서도 ALL 인가. 다음 곡으로 넘어가는 순간 필터를 바꾸면 바뀐 필터의 끝(곡 하나짜리 팩이면 화면이 그대로다)을
-   // ALL 의 끝으로 볼 수 있다. 아니면 필터 변경으로 멈추고 끝까지 읽은 결과로 넘기지 않는다
-   EnsureAll(See());
+   // ALL 의 끝으로 볼 수 있다. 아니면 필터 변경으로 멈추고 끝까지 읽은 결과로 넘기지 않는다.
+   // 팩 선택에서는 ALL 로 바뀌지 않았는지만 본다(다른 카테고리로 바뀐 것은 그 카테고리의 곡이 읽힐 때 다른 팩의 곡으로 드러난다)
+   EnsureFilter(See());
    result.End=ScanEnd.Done;
   }
   catch(Stop stop)
   {
    result.End=stop.End;result.Detail=stop.Message;Note($"멈춤 {stop.End}: {stop.Message}");if(Trace!=null)result.LastFrames=recent.ToList();
    // 창을 바꾸는 도중의 화면(Alt+Tab 의 창 고르기 등)은 곡이 바뀐 것이나 목록이 빈 것으로 보일 수 있다: 멈춘 뒤 잠시 기다려 사용자가 창을 바꿨으면 취소로 둔다
-   if(stop.End is ScanEnd.NotMoved or ScanEnd.NotFirst or ScanEnd.Empty or ScanEnd.UnknownPattern or ScanEnd.FilterChanged)
+   if(stop.End is ScanEnd.NotMoved or ScanEnd.NotFirst or ScanEnd.Empty or ScanEnd.UnknownPattern or ScanEnd.FilterChanged or ScanEnd.WrongPack)
    {
     world.Wait(SwitchWait);
     if(world.StopAsked||!world.Active){Note($"멈춘 뒤 {(world.StopAsked?"중지":"창 전환")}: 취소로 둔다");result.End=ScanEnd.Cancelled;result.Detail=world.StopAsked?"중지":"창 전환";}
@@ -296,9 +308,16 @@ sealed class CollectionScan
  /// TitleStill 은 마지막 두 화면의 제목이 같았는가(거짓이면 흔들린 것이 제목이다: 곡도 정하지 않는다)</summary>
  (Look Look,bool Still,bool TitleStill) Stable(Action<Look>? seen=null){var a=See();seen?.Invoke(a);double until=world.Now+StableWait;while(true){world.Wait(Poll);var b=See();seen?.Invoke(b);if(Same(a,b))return(b,true,true);if(world.Now>=until)return(b,false,a.Title.Differ(b.Title)<=SignSame);a=b;}}
  /// <summary>고른 필터가 아직 ALL 인가. 한 화면이 어긋나면 RetakeWait 씩 쉬며 Retakes 번까지 다시 본다(지나가는 빛이나 커서). 끝내 ALL 이 아니면 멈춘다.
- /// 이것을 보지 않으면 읽는 동안 게임에서 Space 를 눌렀을 때 그 필터의 곡만 읽히고 전곡 완료로 끝난다</summary>
- void EnsureAll(Look look)
+ /// 이것을 보지 않으면 읽는 동안 게임에서 카테고리를 바꿨을 때 그 카테고리의 곡만 읽히고 전곡 완료로 끝난다.
+ /// 팩 선택에서는 거꾸로 ALL 이 보이면 멈춘다: 고른 카테고리의 이름 그림은 견주지 않는다(긴 제목이 이름 위를 지나가고, 이름이 숫자 하나만 다른 카테고리가 있다).
+ /// ALL 의 그림은 지나가는 빛이나 커서로 생기지 않으므로(금색 글자 299화소의 자리와 모양이 맞아야 한다) 다시 보지 않는다</summary>
+ void EnsureFilter(Look look)
  {
+  if(scope!=null)
+  {
+   if(CollectionScreen.IsAll(look.Frame))throw new Stop(ScanEnd.FilterChanged,$"팩 선택({scope.Name})으로 읽는 동안 고른 카테고리가 ALL 이 됐다");
+   return;
+  }
   for(int i=0;!CollectionScreen.IsAll(look.Frame);i++)
   {
    if(i>=Retakes)throw new Stop(ScanEnd.FilterChanged,$"읽는 동안 고른 필터가 ALL 이 아니게 됐다(그림과 다른 화소 {CollectionScreen.FilterDiffer(look.Frame)})");
@@ -356,9 +375,12 @@ sealed class CollectionScan
    double rest=FirstCycle-(world.Now-started);if(rest>0)world.Wait(rest);
   }
   var (look,bar,still)=WithBar(Settled(),"첫 곡");
-  EnsureAll(look);   // 첫 곡을 찾는 동안 필터가 바뀌지 않았는가
+  EnsureFilter(look);   // 첫 곡을 찾는 동안 필터가 바뀌지 않았는가
   if(Trace!=null)Note($"↑ {taps}번, 바뀐 것 {moves}번. 멈춘 화면의 고른 줄 {bar}, 윗줄 {(bar<0?-9:CollectionScreen.RowAbove(look.Frame,bar))}, 마지막으로 바뀐 화면과 {Diff(last,look)}");
   // 띠가 없어도 곡이 보이면 빈 목록이 아니다: 첫 곡에 왔는지 모르는 것이다(받아 둔 실제 화면에도 곡의 제목·표는 있고 목록만 비어 있는 한 장이 있다)
+  // 팩 선택: 플레이한 곡이 없는 카테고리는 목록이 비고 띠가 없는데, 가운데에는 직전 카테고리에서 보던 곡의 제목과 점수가 그대로 남는다(녹화의 FAVORITE).
+  // 그래서 제목은 보지 않고 목록에 글자가 없으면 빈 카테고리로 둔다(띠를 BarWait 까지 다시 본 뒤다. 기록은 바뀌지 않는다)
+  if(bar<0&&scope!=null&&look.List.Count()<=ShownInk)throw new Stop(ScanEnd.Empty,$"고른 카테고리의 목록이 비었다(제목 {look.Title.Count()}·목록 {look.List.Count()} 화소)");
   if(bar<0)throw Shown(look)?new Stop(ScanEnd.NotFirst,$"곡이 보이는데 고른 줄을 찾지 못했다(제목 {look.Title.Count()}·목록 {look.List.Count()} 화소)"):new Stop(ScanEnd.Empty,"곡 목록에서 고른 줄을 찾지 못했다");
   // 목록이 멈추지 않은 화면으로는 띠 위에 곡이 없는지 정하지 않는다
   if(!still)throw new Stop(ScanEnd.NotFirst,"목록이 멈추지 않아 첫 곡인지 정하지 못했다");
@@ -381,10 +403,15 @@ sealed class CollectionScan
   }
   for(int attempt=0;;attempt++)
   {
-   var (look,still,titleStill)=Stable(Offer);EnsureAll(look);var shot=reader.Read(look.Frame);var judge=reader.Judge(shot);var sure=CollectionReader.SureCells(shot);
+   var (look,still,titleStill)=Stable(Offer);EnsureFilter(look);var shot=reader.Read(look.Frame);var judge=reader.Judge(shot);var sure=CollectionReader.SureCells(shot);
+   // 팩 선택: 이름이 같은 곡 가운데 고른 팩의 곡이 하나면 그 곡으로 정한다(아티스트를 읽지 않는다)
+   if(scope!=null)reader.Within(shot,judge,scope);
    // 제목과 표가 이어진 두 화면에서 같아지지 않았으면 읽은 값이 아무리 또렷해도 좋은 화면이 아니다
    bool good=still&&!judge.TitleUnclear&&!judge.PatternsDiffer&&sure.All(s=>s)&&(judge.Song!=null||judge.NeedsArtist);
    if(!good&&attempt<Retakes){world.Wait(RetakeWait);continue;}
+   // 팩 선택: 제목이 또렷한데 고른 팩의 곡이 아니다(게임의 카테고리가 고른 팩과 다르거나 읽는 동안 바뀌었다). 흔들린 것이 제목이면 정하지 않는다.
+   // 앱에 없는 패턴인지보다 먼저 본다(다른 팩의 곡이면 그 곡의 패턴이 맞든 아니든 이 팩의 결과가 아니다)
+   if(scope!=null&&(still||titleStill)&&!judge.TitleUnclear&&CollectionPacks.Fit(judge,scope)==PackFit.Out)throw Strayed(judge,shot.Title?.Text);
    // 제목은 또렷한데 빈칸의 자리가 어느 후보와도 맞지 않는다: 앱에 없는 패턴이다(제목이 또렷하지 않은 것은 확인할 것으로 넘긴다).
    // 멈추지 않은 화면에서는 정하지 않는다(확인할 것으로 넘긴다)
    if(still&&!judge.TitleUnclear&&judge.PatternsDiffer){result.LastTitle=shot.Title?.Text;throw new Stop(ScanEnd.UnknownPattern,$"'{shot.Title?.Text}' 의 빈칸 자리가 곡 목록의 패턴과 다르다");}
@@ -414,10 +441,18 @@ sealed class CollectionScan
   }
   if(item.Artist!=null)reader.Resolve(item.Shot,item.Judge,item.Artist);
  }
+ /// <summary>다른 팩의 곡이 나왔다: 멈춘 화면에 보일 곡의 이름과 그 곡의 카테고리를 결과에 적는다</summary>
+ Stop Strayed(SongJudge judge,string? title)
+ {
+  result.LastTitle=judge.Song?.Name??title;result.OtherPack=CollectionPacks.OtherName(judge);
+  return new Stop(ScanEnd.WrongPack,$"고른 팩({scope!.Name})의 곡이 아니다: '{result.LastTitle}'({result.OtherPack??"카테고리 모름"})");
+ }
  /// <summary>곡 하나의 결과를 닫는다: 확인할 것을 세고, 있으면 화면을 PNG 로 남기고, 허용 수를 넘으면 멈춘다.</summary>
  void Close(ScanItem item)
  {
   var song=item.Judge.Song;if(song!=null)item.Sure=item.Judge.Sure;
+  // 팩 선택: 아티스트를 읽어 정한 곡이 다른 팩의 곡이다(이름이 같은 곡)
+  if(scope!=null&&song!=null&&!scope.Has(song))throw Strayed(item.Judge,song.Name);
   if(item.Unsteady)for(int i=0;i<16;i++)if(!item.Shot.Cells[i].Blank)item.Sure[i]=false;   // 멈추지 않은 화면의 칸은 모두 확인할 것으로
   // 같은 곡이 두 번 나오면 옮겨지지 않은 화면을 다시 읽었거나 곡을 잘못 정한 것이다: 어느 쪽이든 전곡을 빠짐없이 읽었다고 말할 수 없다
   if(song!=null&&result.Items.Any(i=>i.Judge.Song?.Id==song.Id)){if(Trace!=null&&item.Frame!=null){recent.Enqueue(item.Frame);while(recent.Count>Recent)recent.Dequeue();}throw new Stop(ScanEnd.NotMoved,$"같은 곡이 두 번 읽혔다: {song}");}

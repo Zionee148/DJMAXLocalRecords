@@ -20,7 +20,10 @@ namespace LadderRecords;
 // 설정 파일에는 예전의 '전체화면 사용'을 켜 둔다(아래의 new UserOptions(true)). 이제 쓰지 않는 값이고, 켜져 있어도 같은 흐름인지를 겸해 본다.
 //
 // 실행: DJMAXLocalRecords.exe --score-flow-check <cases.tsv> <사례 이름> <결과.json> <포트> <각본>
-//   각본: pending-next-confirm, pending-next-cancel, saved-then-restart, pending-restart, change-during-request, cancel-during-request, guards, records-during-pending, stale-dialogs
+//   각본: pending-next-confirm, pending-next-cancel, saved-then-restart, pending-restart, change-during-request, cancel-during-request, guards, records-during-pending, stale-dialogs,
+//         result-then-register, result-expires(v1.3.0 리절트 등록: 곡 끝에서 리절트 키 직후 플레이 등록 키 / 리절트 요청의 기한),
+//         boundary-during-request(등록 요청 중 곡 감지만 짧은 곡 경계를 봄),
+//         other-song-during-pending(저장 확인 중 모듈이 다음 곡을 보는데 곡 감지만 다른 곡을 거쳐 돌아옴)
 static partial class ScoreReplayChecks
 {
  // 떠 있는 알림 창(NoticeDialog)이나 예·아니요 창(ChoiceDialog)을 제목으로 찾는다.
@@ -40,7 +43,9 @@ static partial class ScoreReplayChecks
   double begin=double.Parse(row[3],Inv),end=double.Parse(row[4],Inv),press=double.Parse(row[5],Inv);
   // 키 시각 몇 초 전부터 트는가. 재시작이 들어가는 각본은 녹화를 처음부터 튼다
   // (재시작은 점수가 낮은 데서 다시 오르는 것으로 알아챈다. 끝부분만 틀면 낮은 데서 시작하지 않는다). 그 밖에는 끝 30초만 튼다.
-  double Lead=scenario is "saved-then-restart" or "pending-restart" or "records-during-pending"?press-begin:30;
+  // result-expires 는 끝 60초를 튼다: 리절트 요청의 기한(8초)과 실패 안내(3초)가 플레이 화면이 이어지는 동안 끝나야
+  // 그 뒤 곡이 끝날 때의 플레이 등록을 볼 수 있다(녹화는 등록 키 시각 뒤로 몇 초만 있다).
+  double Lead=scenario is "saved-then-restart" or "pending-restart" or "records-during-pending"?press-begin:scenario=="result-expires"?Math.Min(press-begin,60):30;
   int expected=int.Parse(row[6],Inv);
   var checks=new List<object>();var failures=new List<string>();var notes=new List<string>();
   var result=new Dictionary<string,object?>{["case"]=id,["position"]=position,["expected"]=expected,["scenario"]=scenario};
@@ -340,12 +345,127 @@ static partial class ScoreReplayChecks
     await Task.Delay(100);
    }
 
+   // 리절트 등록(v1.3.0)과 플레이 등록의 전환을 실제 플레이 녹화로 본다.
+   // 곡 끝(기어의 SCORE 가 또렷한 장면)에서 리절트 키를 누른다. 화면은 플레이 화면이라(대상 밖) 리절트 판독은 아무것도 내지 않아야 한다.
+   // thenRegister: 바로 뒤에 플레이 등록 키를 누른다. 아니면 리절트 요청의 기한이 지나가게 둔다. 녹화가 끝난 뒤에는 마지막 장이 그대로 들어온다(결과창은 오지 않는다)
+   async Task ResultKey(bool thenRegister)
+   {
+    object? Asked()=>Peek(app,"activeResult");
+    T Of<T>(object request,string name)=>(T)request.GetType().GetField(name)!.GetValue(request)!;
+    string Advice()=>Get<Label>(app,"scoreAdvice").Text;
+    // 바로 뒤에 플레이 등록 키를 누르는 각본은 곡이 끝날 때, 기한을 보는 각본은 곡이 끝나기 24초 전에 리절트 키를 누른다
+    Begin(chartA);await At(thenRegister?Lead:Lead-24);await SongLocked(selA);
+    int serial=link.PlaySerial;
+    string? refused=Try(()=>Call(app,"Action",7,false));var asked=Asked();
+    Check("리절트 키: 요청이 열리고 점수 확인 중이 됨",refused==null&&asked!=null&&status.Text==MainForm.ResultChecking,refused??status.Text);
+    if(asked==null)return;
+    await Task.Delay(300);
+    Check("리절트 키를 누른 뒤에도 플레이 SCORE 의 판과 자리가 그대로임",link.PlaySerial==serial&&link.Location?.State==LocationState.Locked,$"{serial} → {link.PlaySerial}, {link.Location?.State}");
+    if(thenRegister)
+    {
+     string? pressed=Try(Press);
+     Check("바로 뒤의 플레이 등록 키: 리절트 요청이 끝나고 플레이 점수 확인이 시작됨",pressed==null&&Asked()==null&&(Requesting()||session.Pending!=null),pressed??status.Text);
+     var candidate=await Candidate();
+     Check("후보가 플레이 SCORE 의 기대 점수와 같음",candidate?.RawScore==expected,candidate?.RawScore);
+     if(candidate==null)return;
+     await Task.Delay((int)((MainForm.ResultWait+2)*1000));
+     Check("리절트 요청의 기한이 지나도록 후보가 하나 그대로임(뒤늦은 판독으로 바뀌거나 새로 열리지 않음)",ReferenceEquals(session.Pending,candidate)&&Asked()==null,session.Pending?.RawScore);
+     Check("끝난 리절트 요청은 실패 안내를 남기지 않음",!Advice().Contains(MainForm.ResultUnread),Advice());
+     Call(app,"Decide",true);
+     Check("확인하면 플레이 SCORE 로 한 번 저장됨",Value(selA)==expected&&Count(selA)==1,$"{Value(selA)} {Count(selA)}");
+     string? again=Try(()=>Call(app,"Action",7,false));
+     Check("저장한 판은 리절트 키로 다시 열리지 않음",again==MainForm.ResultSaved&&Asked()==null&&session.Pending==null,again??status.Text);
+     return;
+    }
+    await Until(()=>Of<bool>(asked,"Failed")||Asked()==null,MainForm.ResultWait+5,"리절트 요청의 기한");
+    Check("플레이 화면만 이어지면 기한에 후보 없이 끝나고 실패 안내가 남음",Of<bool>(asked,"Failed")&&session.Pending==null&&Value(selA)==null&&Advice().Contains(MainForm.ResultUnread),Advice());
+    Check("그동안 화면을 장마다 읽었고 수가 읽힌 장은 없음",Of<int>(asked,"Frames")>=50&&Of<int>(asked,"Seen")==0,$"읽은 장 {Of<int>(asked,"Frames")}, 수가 읽힌 장 {Of<int>(asked,"Seen")}");
+    Check("기한이 지나도 플레이 SCORE 의 판과 자리가 그대로임",link.PlaySerial==serial&&link.Location?.State==LocationState.Locked,$"{serial} → {link.PlaySerial}, {link.Location?.State}");
+    await Until(()=>Asked()==null,6,"실패 안내 3초가 끝남");
+    await ToEnd();
+    string? late=Try(Press);
+    var after=late==null?await Candidate():null;
+    Check("리절트 요청이 기한에 끝난 뒤, 곡이 끝날 때 플레이 등록 키로 플레이 SCORE 가 등록됨",after?.RawScore==expected,late??after?.RawScore?.ToString());
+    if(after!=null){Call(app,"Decide",false);Check("후보를 취소하면 기록이 생기지 않음",Value(selA)==null&&session.Pending==null,Value(selA));}
+   }
+
+   // 등록 요청 중에 곡 감지 흐름(Tick)만 곡 정보가 빈 것을 보고, 캡처 쪽이 보기 전에 같은 곡 키로 돌아온다.
+   // 경계 바로 뒤에 같은 곡 키의 다음 판의 끝(녹화의 최종 SCORE 화면)을 준다. 열린 요청은 경계 전까지 받은 화면으로 바로 마쳐야 하고
+   // (다음 판의 최종 화면으로 앞 판의 후보를 만들지 않음), 요청이 닫힌 뒤 다음 판은 새 번호로 시작한다. 이어서 같은 곡 키로 한 판을 처음부터 끝까지 돌려
+   // 플레이 등록 키로 등록되는지 본다. 곡 정보가 아주 잠깐 빈 것은 Tick 한 번에만 보인다:
+   // 점수를 확인하는 동안 Tick 은 곡 정보만 읽고 그 자리에서 돌아가므로, 곡 정보를 비웠다가 되돌리는 사이에 캡처가 끼어들지 않는다
+   async Task BoundaryDuringRequest()
+   {
+    // 키는 녹화에서 실제로 누른 자리(Lead)의 5초 전에 누른다(SCORE 약 93만). 너무 이르면(15초, 약 82만)
+    // 모듈이 최종 점수로 크게 건너뛴 화면을 받아들이지 않아, 경계를 요청에 전하지 않는 코드에서도 잘못된 후보 대신 기한 초과로 끝난다
+    Begin(chartA);await At(Lead-5);await SongLocked(selA);
+    await Until(()=>!(bool)Peek(app,"busy")!,2,"곡 감지가 화면을 읽는 중이 아님");
+    int serial=link.PlaySerial;
+    Press();
+    Check("요청이 열려 있음",Requesting()&&Stage()=="checking",Stage());
+    app.Chart=null;var blank=(Task)Call(app,"Tick")!;app.Chart=chartA;   // Tick 만 빈 곡 정보를 본다
+    replay.Start(Lead);   // 같은 곡 키의 다음 판: 곧바로 그 판의 최종 SCORE 화면
+    Check("전제: 점수를 확인하는 동안 Tick 은 곡 정보만 읽고 바로 돌아감",blank.IsCompleted);
+    var watch=Stopwatch.StartNew();
+    await Until(()=>Stage()=="failure"||session.Pending!=null,9,"경계를 본 요청의 답");
+    result["answerAfterBoundary"]=Math.Round(watch.Elapsed.TotalSeconds,2);
+    Check("Tick 만 본 경계에도 요청이 받은 화면으로 바로 마침",watch.Elapsed.TotalSeconds<2.5,watch.Elapsed.TotalSeconds);
+    Check("경계를 본 요청이 다음 판의 최종 화면으로 후보를 만들지 않음",session.Pending==null,session.Pending?.RawScore);
+    Check("기록이 바뀌지 않음",Value(selA)==null&&Value(selB)==null);
+    await Until(()=>!Requesting(),6,"실패 표시가 끝남");
+    await Until(()=>link.PlaySerial!=serial,3,"다음 판의 SCORE 판");
+    Check("요청이 닫힌 뒤 다음 판이 새 번호로 시작(같은 곡 키)",link.PlaySerial==serial+1&&link.PlayKey==chartA.Key,$"{link.PlaySerial-serial} {link.PlayKey}");
+    await Until(()=>session.Locked==null,3,"곡 감지가 다음 판을 처음부터 봄");
+    replay.Start();   // 같은 곡 키로 한 판 더(처음부터 끝까지)
+    await SongLocked(selA);await ToEnd();
+    result["lastPlaySerial"]=link.PlaySerial-serial;
+    Press();
+    var next=await Candidate();
+    Check("다음 판: 후보가 기대 점수와 같음",next?.RawScore==expected,next?.RawScore);
+    if(next==null)return;
+    Call(app,"Decide",true);
+    Check("다음 판의 후보가 저장됨(한 번)",Value(selA)==expected&&Count(selA)==1,$"{Value(selA)} {Count(selA)}");
+   }
+
+   // 확인을 미룬 채 다음 곡 B 를 모듈이 보는 동안 곡 감지(Tick)만 잠깐 다른 패턴 C 를 보고 B 로 돌아온다.
+   // 같은 B 가 이어 보이는 동안은 모듈이 B 의 판을 그대로 두고, B → C → B 는 새 판으로 시작해야 한다(앞 B 의 근거와 자리 고정을 뒤 B 에 쓰지 않는다).
+   // 저장 확인을 기다리는 동안 Tick 은 곡 정보만 읽고 그 자리에서 돌아가므로, 곡 정보를 C 로 바꿨다 되돌리는 사이에 캡처가 끼어들지 않는다
+   async Task OtherSongDuringPending()
+   {
+    if(await FirstCandidate()==null)return;
+    var chartC=new SteamChart("FREESTYLE","Fundamental",8,"HARD");
+    int serial=link.PlaySerial;
+    app.Chart=chartB;replay.Start();
+    await Until(()=>link.PlayKey==chartB.Key,5,"다음 곡의 판이 열림");
+    await Until(()=>link.Location?.State==LocationState.Locked,25,"다음 곡의 자리 고정");
+    long? lockedAt=link.Location!.LockedAt;
+    await At(18);
+    Check("같은 B 가 이어 보이는 동안 판 번호와 자리 고정이 그대로",link.PlaySerial==serial+1&&link.PlayKey==chartB.Key&&link.Location?.LockedAt==lockedAt,$"{link.PlaySerial-serial} {link.Location?.State}");
+    await Until(()=>!(bool)Peek(app,"busy")!,2,"곡 감지가 화면을 읽는 중이 아님");
+    app.Chart=chartC;var blank=(Task)Call(app,"Tick")!;app.Chart=chartB;   // Tick 만 다른 패턴 C 를 본다
+    Check("전제: 저장 확인을 기다리는 동안 Tick 은 곡 정보만 읽고 바로 돌아감",blank.IsCompleted&&session.Pending!=null);
+    await Until(()=>link.PlaySerial!=serial+1&&link.PlayKey==chartB.Key,3,"B → C → B 뒤의 판");
+    Check("B → C → B 는 같은 곡 키의 새 판",link.PlaySerial==serial+2,link.PlaySerial-serial);
+    Check("새 판은 앞 B 의 자리 고정을 물려받지 않음",link.Location?.LockedAt!=lockedAt,link.Location?.State);
+    Call(app,"Decide",false);   // 앞 곡의 확인을 취소한다
+    Check("취소: 앞 곡의 기록이 생기지 않음",Value(selA)==null,Value(selA));
+    await ToEnd();await SongLocked(selB);
+    result["lastPlaySerial"]=link.PlaySerial-serial;
+    Press();
+    var next=await Candidate();
+    Check("뒤 B: 후보가 기대 점수와 같음(새 판에서 모은 근거로)",next?.RawScore==expected,next?.RawScore);
+    if(next==null)return;
+    Call(app,"Decide",true);
+    Check("뒤 B 가 저장됨(한 번)",Value(selB)==expected&&Count(selB)==1,$"{Value(selB)} {Count(selB)}");
+   }
+
    Func<Task> play=scenario switch
    {
     "pending-next-confirm"=>()=>PendingNext(true),"pending-next-cancel"=>()=>PendingNext(false),
     "saved-then-restart"=>()=>Restart(false),"pending-restart"=>()=>Restart(true),
-    "change-during-request"=>ChangeDuringRequest,"cancel-during-request"=>CancelDuringRequest,
+    "change-during-request"=>ChangeDuringRequest,"cancel-during-request"=>CancelDuringRequest,"boundary-during-request"=>BoundaryDuringRequest,"other-song-during-pending"=>OtherSongDuringPending,
     "guards"=>Guards,"records-during-pending"=>RecordsDuringPending,"stale-dialogs"=>StaleDialogs,
+    "result-then-register"=>()=>ResultKey(true),"result-expires"=>()=>ResultKey(false),
     _=>throw new Exception("모르는 각본: "+scenario),
    };
    using var expiry=new System.Windows.Forms.Timer(){Interval=(int)((2*(Lead+10)+60)*1000)};

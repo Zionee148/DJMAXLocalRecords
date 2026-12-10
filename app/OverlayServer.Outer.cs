@@ -8,7 +8,8 @@ namespace LadderRecords;
 // 로컬 서버(127.0.0.1)와 따로 연다. 사용자가 고른 연결의 IPv4 주소 하나에만 묶고, 포트는 로컬 서버와 같다. '투컴 연결 허용'이 꺼져 있으면 열지 않는다.
 // 다른 PC 에서 오는 연결을 받으므로 받는 범위를 좁힌다(공인 주소인 연결을 골라도 프로그램이 스스로 좁힌다):
 //   - 고른 연결과 같은 서브넷에서 온 연결만 받는다. 그 밖에서 온 연결은 답 없이 끊는다
-//   - 연결 키(무작위 128비트, 16진수 32자)가 든 길만 답한다: /o/<키>/ (오버레이 페이지), /o/<키>/state, /o/<키>/fonts/<이름>. 그 밖에는 모두 404 다.
+//   - 연결 키(무작위 128비트, 16진수 32자)가 든 길만 답한다: /o/<키>/ (오버레이 페이지), /o/<키>/state, /o/<키>/fonts/<이름>,
+//     /o/<키>/ban 과 /o/<키>/ban-state(밴 화면 하드·맥스의 페이지와 상태. v1.3.0). 그 밖에는 모두 404 다.
 //     곡 이름 목록(/titles), 팝업 크기 알림(/popup-fit), 키 없는 페이지는 바깥에서 받지 않는다
 //   - GET 만, 요청은 2KB 까지, 동시에 16개까지, 요청을 읽는 데 3초까지
 // 키는 평문으로 오간다(HTTPS 는 쓰지 않는다. OBS 에서 인증서 경고를 풀 수 없다). 나가는 것은 방송 화면에 그대로 보이는 내용(곡 이름, 점수, 오버레이 색)이다.
@@ -113,6 +114,9 @@ partial class OverlayServer
     {
      status="200 OK";type="application/json; charset=utf-8";body=Volatile.Read(ref state);extra=NowHeader();
     }
+    // 밴 화면 하드·맥스(v1.3.0): 페이지는 글꼴(fonts/)과 상태(ban-state)를 제가 열린 길 아래에서 찾는다. 상태 조회도 '온 때'로 센다(받아 가고 있다는 뜻이다)
+    else if(rest=="/ban"){status="200 OK";type="text/html; charset=utf-8";body=banHtml;}
+    else if(rest=="/ban-state"){status="200 OK";type="application/json; charset=utf-8";body=Volatile.Read(ref ban);extra=NowHeader();}
     else if(rest.StartsWith("/fonts/",StringComparison.Ordinal)&&FontNamed(rest[7..]) is {} font){status="200 OK";type=font.Type;body=font.Bytes;cache="max-age=86400";}
    }
   }

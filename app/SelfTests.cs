@@ -5,11 +5,12 @@ static class SelfTests
 {
  public static void Run(Catalog catalog)
  {
-  CountTests.Run(catalog);RecentPlayTests.Run(catalog);DeleteTests.Run(catalog);StoreGuardTests.Run();UserFilesTests.Run();PlayStoreTests.Run();PlayOpsTests.Run();CollectionApplyTests.Run();CollectionReviewTests.Run();HistoryViewTests.Run();ScaleTests.Run();UpdateTests.Run();
-  // 게임이 꺼져 있으면 Steam 에 접속하지 않는다(접속하면 Steam 이 디맥을 실행 중으로 본다). 곡 정보는 없는 것으로 답한다
-  {using var presence=new SteamPresence{GameRunning=()=>false};var idle=presence.Read();Check(idle is {Available:true,Chart:null,Detail:SteamPresence.WaitingText}&&!presence.Connected,"Steam is not joined while the game is off");}
-  // 게임이 켜져 있는지 알아내지 못해도(조회가 오류를 냄) 접속하지 않는다
-  {using var presence=new SteamPresence{GameRunning=()=>throw new InvalidOperationException("조회 실패(시험)")};var unknown=presence.Read();Check(unknown is {Chart:null,Detail:SteamPresence.WaitingText}&&!presence.Connected,"Steam is not joined when the game cannot be looked up");}
+  CountTests.Run(catalog);RecentPlayTests.Run(catalog);DeleteTests.Run(catalog);StoreGuardTests.Run();UserFilesTests.Run();PlayStoreTests.Run();PlayOpsTests.Run();CollectionApplyTests.Run();CollectionReviewTests.Run();CollectionPackTests.Run(catalog);HistoryViewTests.Run();ScaleTests.Run();UpdateTests.Run();ResultTests.Run();BanTests.Run();
+  // 게임이 꺼져 있으면 Steam 에 접속할 자식 프로세스를 띄우지 않는다(접속하면 Steam 이 디맥을 실행 중으로 본다). 곡 정보는 없는 것으로 답한다
+  {using var presence=new SteamPresence{FindGame=_=>0};var idle=presence.Read();Check(idle is {Available:true,Chart:null,Detail:SteamPresence.WaitingText}&&!presence.Connected,"Steam is not joined while the game is off");}
+  // 게임이 켜져 있는지 알아내지 못해도(조회가 오류를 냄) 띄우지 않는다
+  {using var presence=new SteamPresence{FindGame=_=>throw new InvalidOperationException("조회 실패(시험)")};var unknown=presence.Read();Check(unknown is {Chart:null,Detail:SteamPresence.WaitingText}&&!presence.Connected,"Steam is not joined when the game cannot be looked up");}
+  SteamReaderTests.Run();   // 그 자식 프로세스의 수명과 전달(Steam 없이)
   PopupBrowserTests.Run();SenderTests.Run();
   void Check(bool ok,string name){if(!ok)throw new Exception(name);}
   // 곡 목록은 v1.1.0 의 846곡에서 늘기만 한다(게임 업데이트로 곡이 더해진다. 번호가 없어지는 갱신은 tools\update_catalog.py 가 막는다).

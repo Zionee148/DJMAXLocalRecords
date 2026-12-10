@@ -1,7 +1,8 @@
 using System.Net.NetworkInformation;
 namespace LadderRecords;
 
-// 주 화면의 투컴 부분: '투컴 연결 허용'과 '연결 선택…', 허용을 켜면 원컴 주소 아래에 생기는 송출 PC용 주소 줄(가린 주소, 복사, 상태, '연결이 안 될 때')과 그 아래의 안내.
+// 주 화면의 투컴 부분: '투컴 연결 허용'과 '연결 선택…', 허용을 켜면 원컴 주소 아래에 생기는 송출 PC용 주소 줄(가린 주소, 복사, 밴 화면 복사),
+// 허용 줄의 '연결 선택…' 옆에 생기는 상태와 '연결이 안 될 때', 그 아래의 안내.
 // 연결을 고르고 송출용 서버를 여는 일은 SenderLink.cs, 창은 SenderDialogs.cs.
 // 주소와 연결 키는 화면에 보이지 않는다(게임 PC 의 화면도 방송에 잡힐 수 있다). '복사'만 실제 주소를 클립보드에 넣는다.
 partial class MainForm
@@ -11,11 +12,12 @@ partial class MainForm
  SenderLink sender=null!;
  readonly CheckBox senderAllow=new(){Text="투컴 연결 허용",AutoSize=true};
  readonly InputBox senderAddress=new(100,"—",0,27);
- readonly Button senderCopy=new(){Text="복사",AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink},senderPick=new(){Text="연결 선택…",AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink};
+ readonly Button senderCopy=new(){Text="복사",AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink},senderPick=new(){Text="연결 선택…",AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink},
+  senderBanCopy=new(){Text="밴 화면 복사",AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink};   // 송출용 주소 아래의 밴 화면 하드·맥스 페이지(MainForm.Ban.cs)
  readonly Label senderStatus=new(){AutoSize=true,UseMnemonic=false,Tag="dim"};
  readonly LinkLabel senderHelp=new(){Text="연결이 안 될 때",AutoSize=true,LinkBehavior=LinkBehavior.AlwaysUnderline,UseMnemonic=false};
  readonly FlowLayoutPanel senderNotes=new(){AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FlowDirection=FlowDirection.TopDown,WrapContents=false,Visible=false};
- Label noteChanged=null!,noteBlocked=null!,notePublic=null!;Control? senderRow;
+ WordLabel noteChanged=null!,noteBlocked=null!,notePublic=null!;Control? senderRow;
  readonly System.Windows.Forms.Timer senderTimer=new(){Interval=500};
  volatile bool senderDirty;int senderTicks;bool firewallAsking;
  // 방화벽이 막고 있는가: true 는 막는 규칙을 읽어 확인했다, false 는 막지 않는 것을 확인했다, null 은 아직 모른다.
@@ -34,7 +36,8 @@ partial class MainForm
   sender=new SenderLink(server,saved,()=>NetLinks.Source(),_=>SaveOptions());
   senderAddress.Box.ReadOnly=true;senderAddress.Box.AccessibleName="송출 PC용 주소(가려짐)";senderAddress.Box.TabStop=false;
   senderStatus.Font=Theme.Px(AppFonts.Ui,9f);senderHelp.Font=Theme.Px(AppFonts.Ui,9f);senderStatus.AccessibleName="송출 연결 상태";
-  Label Note(string text,string tag){var label=Boxes.Text(text,tag,9f,false,noteWidth);label.Margin=new(0,0,0,5);label.Visible=false;senderNotes.Controls.Add(label);return label;}
+  // 경고 글은 낱말 사이에서만 꺾는다(Label 은 "선 / 택한"처럼 낱말 가운데에서 꺾는다)
+  WordLabel Note(string text,string tone){var label=new WordLabel(text,noteWidth,9f,tone){Margin=new(0,0,0,5)};label.Visible=false;senderNotes.Controls.Add(label);return label;}
   noteBlocked=Note(FirewallText,"warn");noteChanged=Note(AddressChangedText,"warn");notePublic=Note(SenderLinkDialog.PublicText,"warn");
   senderAllow.Checked=sender.Allowed;
   senderAllow.CheckedChanged+=(_,_)=>Safe(()=>
@@ -45,7 +48,7 @@ partial class MainForm
    ShowSender();
   });
   senderPick.Click+=(_,_)=>Safe(PickSenderLink);
-  senderCopy.Click+=(_,_)=>Safe(CopySenderUrl);
+  senderCopy.Click+=(_,_)=>Safe(CopySenderUrl);senderBanCopy.Click+=(_,_)=>Safe(CopySenderBanUrl);
   senderHelp.LinkClicked+=(_,_)=>Safe(()=>{using var help=new SenderHelpDialog(sender.State==SenderState.PortBusy,server.Port);help.ShowDialog(this);});
   NetworkChange.NetworkAddressChanged+=NoteLinksChanged;
   senderTimer.Tick+=(_,_)=>Safe(()=>
@@ -71,12 +74,14 @@ partial class MainForm
  // 선택 창의 '적용'. 같은 연결을 다시 적용한 때에도 방화벽을 곧바로 다시 읽는다(방화벽을 풀고 확인하러 와서 누르는 단추다. 다른 연결로 바꾼 때는 CheckFirewall 이 처음부터 다시 본다).
  // 경과 횟수(senderTicks)는 0 으로 돌리지 않는다: 돌리면 마지막으로 읽은 때(firewallAsked)와 기준이 어긋나, 그때까지 켜 둔 시간만큼 다시 읽지 않는다
  void ApplySenderLink(NetLink link){sender.Choose(link);firewallAsked=senderTicks-FirewallEvery;}
- void CopySenderUrl()
+ void CopySenderUrl()=>CopySender("",senderCopy,"주소");
+ void CopySenderBanUrl()=>CopySender("ban",senderBanCopy,"밴 화면 주소");
+ void CopySender(string page,Button button,string what)
  {
   if(sender.Url is not {} url)return;
-  Clipboard.SetDataObject(SenderClipboard.Make(url),true);
-  // 복사했다는 글에도 주소를 적지 않는다. '복사' 단추 위에 2초
-  helpTip.Show(sender.AddressChanged?"새 주소를 복사했습니다.":"주소를 복사했습니다.",senderCopy,0,-senderCopy.Height-Theme.S(6),2000);
+  Clipboard.SetDataObject(SenderClipboard.Make(url+page),true);
+  // 복사했다는 글에도 주소를 적지 않는다. 누른 단추 위에 2초
+  helpTip.Show(sender.AddressChanged?$"새 {what}를 복사했습니다.":$"{what}를 복사했습니다.",button,0,-button.Height-Theme.S(6),2000);
  }
  // 방화벽 규칙은 투컴을 켰을 때와, 연결 대기·차단이 이어지는 동안 5초마다 다시 읽는다(다른 스레드에서. 규칙이 수백 개라 0.1~0.2초가 든다). 연결됐으면 막힌 것이 아니다
  void CheckFirewall()
@@ -105,13 +110,13 @@ partial class MainForm
   if(blocked)text="방화벽 차단";else if(changed)text="주소 변경";
   string tag=blocked||state is SenderState.PortBusy or SenderState.OpenFailed or SenderState.Lost?"bad":state==SenderState.Connected?"good":"dim";
   // 보임 여부는 견주지 않고 그대로 넣는다: 창이 아직 뜨지 않았을 때는 Visible 이 언제나 false 로 읽혀서, 견주면 숨겨야 할 것이 숨겨지지 않는다(같은 값을 넣는 것은 아무 일도 하지 않는다)
-  senderRow.Visible=on;senderPick.Visible=on;
+  senderRow.Visible=on;senderPick.Visible=on;senderStatus.Visible=on;senderHelp.Visible=on;
   string shown=ready?"주소 가려짐":"—";if(senderAddress.Box.Text!=shown)senderAddress.Box.Text=shown;
-  if(senderCopy.Enabled!=ready)senderCopy.Enabled=ready;
+  if(senderCopy.Enabled!=ready)senderCopy.Enabled=ready;if(senderBanCopy.Enabled!=ready)senderBanCopy.Enabled=ready;
   if(senderStatus.Text!=text)senderStatus.Text=text;
   if(!Equals(senderStatus.Tag,tag)){senderStatus.Tag=tag;senderStatus.ForeColor=Theme.For(senderStatus);}
   if(senderHelp.LinkColor!=Theme.Accent){senderHelp.LinkColor=Theme.Accent;senderHelp.ActiveLinkColor=Theme.Accent;senderHelp.VisitedLinkColor=Theme.Accent;}
-  void Show(Label note,bool visible)=>note.Visible=visible;
+  void Show(WordLabel note,bool visible)=>note.Visible=visible;
   Show(noteBlocked,on&&blocked);Show(noteChanged,on&&changed);Show(notePublic,on&&sender.PublicNotice&&ready);
   senderNotes.Visible=on&&(blocked||changed||sender.PublicNotice&&ready);
  }

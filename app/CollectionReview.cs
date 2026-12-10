@@ -48,11 +48,16 @@ sealed class CollectionReview
  public const string BadScore="1점부터 100만 점까지 숫자만 입력해 주세요.",AlreadyRead="이미 읽은 곡입니다.",PickedElsewhere="다른 줄에서 이미 고른 곡입니다.",
   OtherPatterns="화면에서 읽은 패턴과 다릅니다. 곡을 다시 확인해 주세요.",NotFound="곡을 찾을 수 없으면 ‘취소’한 뒤 메인 창에서 ‘업데이트 확인’을 눌러 주세요.",
   Shaky="제목이 흔들려 곡을 정하지 못한 곡은 모두 제외할 수 없습니다. 곡을 골라 주세요.",
-  TakenElsewhere="후보 곡이 다른 곳에서 이미 확인되었습니다. 전체 곡에서 찾아 선택해 주세요.";
+  TakenElsewhere="후보 곡이 다른 곳에서 이미 확인되었습니다. 전체 곡에서 찾아 선택해 주세요.",
+  TakenElsewhereInPack="후보 곡이 다른 곳에서 이미 확인되었습니다. 선택한 팩에서 찾아 선택해 주세요.";
+ /// <summary>팩 선택으로 읽었을 때의 '곡을 찾을 수 없으면' 안내: 게임의 카테고리와 고른 팩이 같은지부터 보게 한다(곡을 못 읽었다는 것만으로 새 곡이라고 하지 않는다)</summary>
+ public static string NotFoundIn(string pack)=>$"찾는 곡이 없으면 게임의 카테고리와 선택한 팩({pack})이 같은지 확인해 주세요. 새로 나온 곡이면 ‘취소’한 뒤 메인 창에서 ‘업데이트 확인’을 눌러 주세요.";
  public static string PatternName(int cell)=>$"{CollectionScreen.Buttons[cell%4]}B {CollectionScreen.Patterns[cell/4]}";
  static bool Has(Song song,int cell)=>song.Charts.Any(c=>c.Button==CollectionScreen.Buttons[cell%4]&&c.Pattern==CollectionScreen.Patterns[cell/4]);
 
  readonly ScanResult result;
+ /// <summary>팩 선택으로 읽은 결과면 그 범위(후보와 곡 찾기를 그 안으로 한정한다). 전체 가져오기는 null</summary>
+ public CollectionScope? Scope=>result.Scope;
  public IReadOnlyList<ReviewGroup> Groups{get;}
  /// <summary>확인할 것 없이 정해진 곡(검수하지 않는 곡과, 검수하는 곡 가운데 읽을 때 정한 곡)</summary>
  readonly HashSet<string> settled;
@@ -80,7 +85,7 @@ sealed class CollectionReview
      else if(cells[i].Number)group.Rows.Add(new(){Group=group,Cell=i,Kind=ReviewKind.Song,Read=cells[i].Text});
     }
     if(group.Rows.Count==0){int first=Enumerable.Range(0,16).FirstOrDefault(i=>!cells[i].Blank);group.Rows.Add(new(){Group=group,Cell=first,Kind=ReviewKind.Song,Read=cells[first].Text});}
-    group.Candidates.AddRange(item.Judge.Candidates.Where(s=>Fits(s,item)).Distinct());
+    group.Candidates.AddRange(item.Judge.Candidates.Where(s=>Fits(s,item)&&(result.Scope==null||result.Scope.Has(s))).Distinct());
    }
    groups.Add(group);
   }
@@ -98,7 +103,7 @@ sealed class CollectionReview
   var notes=new List<string>();
   if(!group.NeedsSong)return notes;
   // 후보가 모두 다른 데서 정해진 곡이면 그 까닭을 곡 칸에 둔다(모두 제외로 넘길 수 없다)
-  if(group.Chosen==null){if(group.Candidates.Count>0&&Guarded(group).Count==0)notes.Add(TakenElsewhere);return notes;}
+  if(group.Chosen==null){if(group.Candidates.Count>0&&Guarded(group).Count==0)notes.Add(Scope==null?TakenElsewhere:TakenElsewhereInPack);return notes;}
   if(settled.Contains(group.Chosen.Id))notes.Add(AlreadyRead);
   else if(Groups.Any(g=>g!=group&&g.Chosen?.Id==group.Chosen.Id))notes.Add(PickedElsewhere);
   if(!Fits(group.Chosen,group.Item))notes.Add(OtherPatterns);
@@ -126,7 +131,9 @@ sealed class CollectionReview
  /// <summary>보호 안내(표 아래, 보일 때만)</summary>
  public string? ProtectNote{get{int n=Protected.Count;return n==0?null:n==2?"곡을 고르지 않아 두 후보 곡의 기존 기록을 모두 유지합니다.":$"곡을 고르지 않아 후보 {n}곡의 기존 기록을 모두 유지합니다.";}}
  /// <summary>후보가 없는 묶음(제목을 끝내 읽지 못한 곡)이 남았을 때의 안내</summary>
- public string? NotFoundNote=>Groups.Any(g=>g.NeedsSong&&g.Chosen==null&&g.Candidates.Count==0)?NotFound:null;
+ public string? NotFoundNote=>Groups.Any(g=>g.NeedsSong&&g.Chosen==null&&g.Candidates.Count==0)?NotFoundText:null;
+ /// <summary>그 안내의 글(전체 가져오기와 팩 선택이 다르다)</summary>
+ public string NotFoundText=>Scope==null?NotFound:NotFoundIn(Scope.Name);
  /// <summary>제목이 흔들려 곡을 정하지 못한 묶음이 남았을 때의 안내</summary>
  public string? ShakyNote=>Groups.Any(g=>g.NeedsSong&&g.Chosen==null&&g.TitleShaky)?Shaky:null;
 
@@ -138,7 +145,8 @@ sealed class CollectionReview
  public CollectionOutcome Outcome(string profileId)
  {
   if(!CanConfirm)throw new InvalidOperationException("검수가 끝나지 않았다");
-  var outcome=new CollectionOutcome{ProfileId=profileId};var groups=Groups.ToDictionary(g=>g.Item);
+  if(Scope!=null&&Groups.Any(g=>g.Song!=null&&!Scope.Has(g.Song)))throw new InvalidOperationException("고른 팩의 곡이 아닌 곡을 골랐다");
+  var outcome=new CollectionOutcome{ProfileId=profileId,Scope=Scope};var groups=Groups.ToDictionary(g=>g.Item);
   foreach(var item in result.Items)
   {
    groups.TryGetValue(item,out var group);

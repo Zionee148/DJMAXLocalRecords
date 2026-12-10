@@ -74,7 +74,7 @@ sealed class WordLabel:Control
 {
  readonly List<(string Text,int X,int Y)> words=new();
  string tone;
- /// <summary>"" 보통 · "strong" 굵게(글자색은 보통) · "dim" 옅게 · "bad"(취소·실패의 까닭) · "accent"</summary>
+ /// <summary>"" 보통 · "strong" 굵게(글자색은 보통) · "dim" 옅게 · "bad"(취소·실패의 까닭) · "accent" · "warn"(주 화면의 송출 경고)</summary>
  [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
  public string Tone{get=>tone;set{tone=value??"";Invalidate();}}
  public WordLabel(string text,int width,float points,string tone="")
@@ -132,7 +132,7 @@ sealed class WordLabel:Control
  protected override void OnPaint(PaintEventArgs e)
  {
   var g=e.Graphics;g.Clear(Parent?.BackColor??Theme.Window);
-  var ink=tone switch{"dim"=>Theme.Dim,"bad"=>Theme.Bad,"accent"=>Theme.Accent,_=>Theme.Text};
+  var ink=tone switch{"dim"=>Theme.Dim,"bad"=>Theme.Bad,"accent"=>Theme.Accent,"warn"=>Theme.Warn,_=>Theme.Text};
   foreach(var (text,x,y) in words)TextRenderer.DrawText(g,text,Font,new Point(x,y),ink,Plain);
  }
 }

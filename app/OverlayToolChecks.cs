@@ -213,9 +213,14 @@ static class OverlayToolChecks
    Check(server.OuterSeenAt>0,"키가 맞는 상태 조회가 오면 온 때를 적음");
    var font=Ask("GET /o/"+key+"/fonts/SUIT-Bold.ttf HTTP/1.1");
    Check(font?.Code==200&&font.Value.Head.Contains("font/ttf")&&font.Value.Body.Length>100000,"전용 길의 글꼴이 옴",Text(font));
+   // 밴 화면 하드·맥스(v1.3.0): 페이지가 오고 글꼴·상태를 그 길 아래에서 찾는다. 상태는 로컬 서버의 /ban-state 와 같은 내용
+   var banPage=Ask("GET /o/"+key+"/ban HTTP/1.1");string banText=banPage is {} bp?System.Text.Encoding.UTF8.GetString(bp.Body):"";
+   Check(banPage?.Code==200&&banPage.Value.Head.Contains("text/html")&&banText.Contains("url(fonts/")&&!banText.Contains("url(/fonts/")&&banText.Contains("fetch(base+'ban-state'"),"전용 길의 밴 페이지가 오고 글꼴과 상태를 그 길 아래에서 찾음",Text(banPage));
+   var banLive=Ask("GET /o/"+key+"/ban-state HTTP/1.1");
+   Check(banLive?.Code==200&&banLive.Value.Head.Contains("application/json")&&banLive.Value.Body.AsSpan().SequenceEqual(System.Text.Encoding.UTF8.GetBytes(Get("/ban-state")))&&banLive.Value.Head.Contains("X-Now: "),"전용 길의 밴 상태가 로컬 서버와 같은 내용으로 옴",Text(banLive));
    var slash=Ask("GET /o/"+key+" HTTP/1.1");
    Check(slash?.Code==302&&slash.Value.Head.Contains("Location: /o/"+key+"/"),"끝의 / 가 빠진 주소는 / 가 붙은 주소로 보냄",Text(slash));
-   foreach(string refused in new[]{"GET /o/"+second+"/state HTTP/1.1","GET /o/"+second+"/ HTTP/1.1","GET /state HTTP/1.1","GET / HTTP/1.1","GET /titles HTTP/1.1","GET /popup-fit/1/2/3/4/5/6/7 HTTP/1.1","GET /fonts/SUIT-Bold.ttf HTTP/1.1","GET /o/"+key+"/titles HTTP/1.1","GET /o/"+key+"/fonts/records.json HTTP/1.1","GET /o/"+key+"/state?x=1 HTTP/1.1","POST /o/"+key+"/state HTTP/1.1","GET /o/ HTTP/1.1","GET /o/"+key[..20]+" HTTP/1.1"})
+   foreach(string refused in new[]{"GET /o/"+second+"/state HTTP/1.1","GET /o/"+second+"/ HTTP/1.1","GET /state HTTP/1.1","GET / HTTP/1.1","GET /titles HTTP/1.1","GET /popup-fit/1/2/3/4/5/6/7 HTTP/1.1","GET /fonts/SUIT-Bold.ttf HTTP/1.1","GET /o/"+key+"/titles HTTP/1.1","GET /o/"+key+"/fonts/records.json HTTP/1.1","GET /o/"+key+"/state?x=1 HTTP/1.1","GET /o/"+second+"/ban HTTP/1.1","GET /o/"+second+"/ban-state HTTP/1.1","GET /ban HTTP/1.1","GET /ban-state HTTP/1.1","GET /o/"+key+"/ban/ HTTP/1.1","POST /o/"+key+"/state HTTP/1.1","GET /o/ HTTP/1.1","GET /o/"+key[..20]+" HTTP/1.1"})
    {
     var answer=Ask(refused);Check(answer?.Code==404&&answer.Value.Body.Length==0,$"송출용 서버: {refused.Replace(key,"<키>").Replace(second,"<다른 키>").Replace(key[..20],"<짧은 키>")} 는 주지 않음(404)",Text(answer));
    }

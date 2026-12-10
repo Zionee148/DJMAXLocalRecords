@@ -122,6 +122,11 @@ static class FrameChecks
     lines.Add($"advice[{reason}]: top={box.Top} height={box.Height} lines={box.Lines} bottom-in-content={bottom} fits={bottom<=Theme.S(762)} text={advice.Text}");
    }
    Song("Sweet On You","8B","SC","노말판정","99.90%","99.95%","good","main-advice");
+   // 리절트 등록(v1.3.0)의 안내: 점수 확인 중의 상태 줄과 기한이 지난 뒤의 실패 안내(글은 MainForm.Result.cs 의 것)
+   {var state=Part<Label>("status");string kept=state.Text;
+    state.Text=MainForm.ResultChecking;advice.Text="";Song("Sweet On You","8B","SC","노말판정","99.90%","99.95%","good","main-result-checking");
+    state.Text=MainForm.ResultUnread+".";advice.Text=$"등록 실패: {MainForm.ResultUnread}. {MainForm.ResultAdvice}";Song("Sweet On You","8B","SC","노말판정","99.90%","99.95%","good","main-result-failure");
+    state.Text=kept;}
    advice.Text="";
    scoreStatus.Text="SCORE 위치 고정\n게임 화면 1600×900 · SCORE 자동 인식은 1920×1080 게임 화면을 기준으로 개발되었습니다. 낮은 해상도에서는 숫자 인식이 불안정할 수 있으며, 다른 해상도와 화면 비율은 충분히 검증되지 않았습니다. 게임 해상도를 1920×1080으로 권장합니다.";
    Song("Sweet On You","8B","SC","노말판정","99.90%","99.95%","good","main-score-note");
@@ -397,8 +402,15 @@ static class FrameChecks
     records.Close();
    }
    Open(new HotkeyDialog(Hotkeys.Defaults()),"hotkeys");
+   // 줄에 마우스를 올린 것과 같게: 밴 화면 하드·맥스 줄(맨 위)의 설명
+   {var explained=new HotkeyDialog(Hotkeys.Defaults());explained.ExplainRow(6);string seen=explained.ExplainText;Open(explained,"hotkeys-explain");
+    lines.Add($"hotkeys-explain: {(seen==HotkeyDialog.Explains[6]&&HotkeyDialog.Order[0]==6?"맞음":"틀림")}(맨 위 밴 화면 하드·맥스 줄에 마우스를 올린 것과 같게 그 줄의 설명이 보임)");}
    var same=Hotkeys.Defaults();same[1]=same[1] with{Key=Keys.F8};
    Open(new HotkeyDialog(same),"hotkeys-same");
+   Open(new HotkeyDialog(Hotkeys.Defaults(),null,Hotkeys.ResultDefault(),null,null,$"‘{Hotkeys.BanName}’ 단축키(Ctrl+F6)를 다른 프로그램이 사용하고 있어 지정하지 않았습니다. 다른 조합을 선택해 주세요."),"hotkeys-ban-off");   // 밴 점수표 줄의 까닭 글
+   // 밴 점수표의 그림(v1.3.0): 다섯 칸을 1920×1080 기준과 2560×1440 기준으로 그린다(투명 바탕. 게임 화면에 얹어 보는 것은 사람이 한다)
+   BanCell?[] banSample=[new BanCell(998112,null,false,new(2026,11,3)),new BanCell(null,null,true),new BanCell(null,null),new BanCell(1000000,999412,false,new(2026,10,21),new(2026,12,2)),new BanCell(987654,912345,false,null,new(2025,8,14))];   // 다섯째 칸의 하드는 시각이 없는 기록('날짜 미상')
+   foreach(var (width,name) in new[]{(1920,"1080"),(2560,"1440")}){var place=BanSheetArt.Place(new Rectangle(0,0,width,width*9/16));using var art=BanSheetArt.Draw(banSample,place.Size);art.Save(Path.Combine(AppContext.BaseDirectory,$"frame-bansheet-{name}.png"));lines.Add($"ban-sheet-{name}: {place}");}
    // 다른 프로그램이 쓰는 조합: 적용을 누르면 첫 동작이 거절된 것으로 답하게 해 본다
    var refused=new HotkeyDialog(Hotkeys.Defaults(),_=>new HotkeyTaken(0,"등록: 다른 프로그램과 충돌합니다."));
    refused.Shown+=(_,_)=>((Button)refused.AcceptButton!).PerformClick();
@@ -546,12 +558,12 @@ static class FrameChecks
     T Part<T>(string name)=>(T)typeof(MainForm).GetField(name,hidden)!.GetValue(main)!;
     static IEnumerable<Control> All(Control top){foreach(Control child in top.Controls){yield return child;foreach(var inner in All(child))yield return inner;}}
     bool Until(Func<bool> done,int ms){var until=DateTime.UtcNow.AddMilliseconds(ms);while(DateTime.UtcNow<until){Application.DoEvents();if(done())return true;Thread.Sleep(10);}return done();}
-    var allow=Part<CheckBox>("senderAllow");var row=Part<Control>("senderRow");var status=Part<Label>("senderStatus");var address=Part<InputBox>("senderAddress");var copy=Part<Button>("senderCopy");var pick=Part<Button>("senderPick");
-    var changedNote=Part<Label>("noteChanged");var blockedNote=Part<Label>("noteBlocked");var link=Part<SenderLink>("sender");
+    var allow=Part<CheckBox>("senderAllow");var row=Part<Control>("senderRow");var status=Part<Label>("senderStatus");var address=Part<InputBox>("senderAddress");var copy=Part<Button>("senderCopy");var pick=Part<Button>("senderPick");var banCopy=Part<Button>("senderBanCopy");
+    var changedNote=Part<WordLabel>("noteChanged");var blockedNote=Part<WordLabel>("noteBlocked");var link=Part<SenderLink>("sender");
     int Ask(System.Net.IPAddress to){try{using var client=new System.Net.Sockets.TcpClient();client.Connect(to,18777);var stream=client.GetStream();stream.ReadTimeout=3000;stream.Write(System.Text.Encoding.ASCII.GetBytes($"GET /o/{link.Settings.Key}/state HTTP/1.1\r\n\r\n"));using var reader=new StreamReader(stream);string? first=reader.ReadLine();return first==null?0:int.Parse(first.Split(' ')[1]);}catch(Exception e)when(e is IOException or System.Net.Sockets.SocketException){return 0;}}
-    bool off=!row.Visible&&!pick.Visible&&!allow.Checked;
+    bool off=!row.Visible&&!pick.Visible&&!status.Visible&&!allow.Checked;
     allow.Checked=true;
-    bool waiting=Until(()=>status.Text=="연결 대기",3000)&&row.Visible&&pick.Visible&&address.Box.Text=="주소 가려짐"&&copy.Enabled;
+    bool waiting=Until(()=>status.Text=="연결 대기",3000)&&row.Visible&&pick.Visible&&address.Box.Text=="주소 가려짐"&&copy.Enabled&&banCopy.Enabled&&status.Visible;
     // 주소와 키는 화면의 어떤 글에도 없다. 설정 파일에는 IP 원문이 없다(연결 키는 다음 실행에 같은 주소를 쓰려고 설정 파일에 보관한다)
     string key=link.Settings.Key!;bool unseen=!All(main).Any(c=>c.Text.Contains(key)||c.Text.Contains("127.0.0.2"))&&File.ReadAllText(senderOptions) is var saved&&saved.Contains("\"Allowed\":true")&&!saved.Contains("127.0.0");
     Shot(main,"main-sender-waiting");
@@ -565,6 +577,9 @@ static class FrameChecks
     Shot(main,"main-sender-changed");
     blockedNow=true;bool both=Until(()=>status.Text=="방화벽 차단"&&blockedNote.Visible&&changedNote.Visible,9000)&&copy.Enabled;
     Shot(main,"main-sender-blocked");
+    // 경고 글 셋은 낱말 가운데에서 꺾이지 않는다: 놓인 조각 수가 낱말 수와 같다(쪼개진 낱말은 조각이 둘 이상)
+    static bool Whole(WordLabel note)=>note.Placed.Count==note.Text.Split(' ',StringSplitOptions.RemoveEmptyEntries).Length;
+    bool whole=Whole(blockedNote)&&Whole(changedNote)&&Whole(Part<WordLabel>("notePublic"))&&blockedNote.Lines>1;
     // 투컴 안내 둘에 진단 그림 설명까지 펴면 왼쪽 칸의 가운데만 굴린다. 첫 제목과 '앱 표시 크기' 줄은 칸 안에 그대로 보이고,
     // Tab 으로 가려진 줄에 가면 그 줄이 보이게 굴린다
     bool pinned,followed,hiddenFirst,eased;
@@ -595,11 +610,11 @@ static class FrameChecks
     bool reapplied=Until(()=>!blockedNote.Visible,2000);
     blockedNow=false;bool released=Until(()=>!blockedNote.Visible,9000)&&Ask(links[0].Address)==200&&Until(()=>status.Text=="연결됨",3000);
     // 고른 연결이 사라짐 → 돌아옴
-    var keptLink=links[0];links.Clear();bool gone=Until(()=>status.Text=="연결 없음"||status.Text=="선택한 연결 없음",5000)&&status.Text=="선택한 연결 없음"&&address.Box.Text=="—"&&!copy.Enabled;
+    var keptLink=links[0];links.Clear();bool gone=Until(()=>status.Text=="연결 없음"||status.Text=="선택한 연결 없음",5000)&&status.Text=="선택한 연결 없음"&&address.Box.Text=="—"&&!copy.Enabled&&!banCopy.Enabled;
     links.Add(keptLink);bool back=Until(()=>status.Text=="연결 대기"&&copy.Enabled,5000);
     // 설정 파일을 쓸 수 없게 해 두고 허용을 끈다: 송출은 곧바로 멈추고(송출용 서버가 닫힌다) 저장하지 못했다는 것이 상태 줄에 뜬다
     File.SetAttributes(senderOptions,FileAttributes.ReadOnly);
-    allow.Checked=false;bool closed=Until(()=>!row.Visible,2000)&&!pick.Visible&&Ask(keptLink.Address)==0;
+    allow.Checked=false;bool closed=Until(()=>!row.Visible,2000)&&!pick.Visible&&!status.Visible&&Ask(keptLink.Address)==0;
     bool told=Part<Label>("status").Text==MainForm.StoppedUnsavedText;File.SetAttributes(senderOptions,FileAttributes.Normal);
     // 앱 표시 크기를 저장하지 못하면 선택과 옆의 글이 마지막으로 저장된 값으로 돌아가고, 상태 줄에 저장하지 못한 것이 뜬다
     bool scaleKept;
@@ -620,7 +635,7 @@ static class FrameChecks
      Call("Detected","감지 상태 2");Call("AlertExpired");bool latest=statusLine.Text=="감지 상태 2";
      held=stays&&same&&latest;
     }
-    lines.Add($"main-sender: {(off&&waiting&&unseen&&paced&&connected&&changed&&both&&freed&&settled&&both2&&keptBlock&&unknownKept&&reapplied&&released&&gone&&back&&closed&&told?"맞음":"틀림")}(꺼져 있으면 줄이 없음 {off}, 켜면 '주소 가려짐'·'연결 대기' {waiting}, 화면에는 IP·키가 보이지 않고 설정 파일에는 IP 원문이 없음 {unseen}, 방화벽을 처음부터 읽지 못해도 5초마다만 읽음 {paced}({unknownReads}번), 받아 가면 '연결됨' {connected}, 주소가 바뀌면 '주소 변경'과 안내 {changed}, 차단이 겹치면 '방화벽 차단'과 두 안내 {both}, 차단이 풀리면 '주소 변경'만 {freed}, 새 주소로 연결되면 안내가 사라짐 {settled}, 다시 겹침 {both2}, 주소가 먼저 연결되면 주소 변경 안내만 사라지고 방화벽 안내는 남음 {keptBlock}, 방화벽을 읽지 못하는 동안에도 남음 {unknownKept}, 5분 켜 둔 뒤 같은 연결을 다시 적용하면 2초 안에 다시 읽어 안내가 사라짐 {reapplied}, 풀린 것을 읽으면 사라짐 {released}, 고른 연결이 사라지면 '선택한 연결 없음'·'—' {gone}, 돌아오면 '연결 대기' {back}, 설정 파일을 쓸 수 없어도 끄면 줄이 사라지고 닿지 않음 {closed}, 송출을 중지했고 저장하지 못했다고 알림 {told})");
+    lines.Add($"main-sender: {(off&&waiting&&unseen&&paced&&connected&&changed&&both&&whole&&freed&&settled&&both2&&keptBlock&&unknownKept&&reapplied&&released&&gone&&back&&closed&&told?"맞음":"틀림")}(꺼져 있으면 줄이 없음 {off}, 켜면 '주소 가려짐'·'연결 대기' {waiting}, 화면에는 IP·키가 보이지 않고 설정 파일에는 IP 원문이 없음 {unseen}, 방화벽을 처음부터 읽지 못해도 5초마다만 읽음 {paced}({unknownReads}번), 받아 가면 '연결됨' {connected}, 주소가 바뀌면 '주소 변경'과 안내 {changed}, 차단이 겹치면 '방화벽 차단'과 두 안내 {both}, 경고 글 셋은 낱말 가운데에서 꺾이지 않음 {whole}, 차단이 풀리면 '주소 변경'만 {freed}, 새 주소로 연결되면 안내가 사라짐 {settled}, 다시 겹침 {both2}, 주소가 먼저 연결되면 주소 변경 안내만 사라지고 방화벽 안내는 남음 {keptBlock}, 방화벽을 읽지 못하는 동안에도 남음 {unknownKept}, 5분 켜 둔 뒤 같은 연결을 다시 적용하면 2초 안에 다시 읽어 안내가 사라짐 {reapplied}, 풀린 것을 읽으면 사라짐 {released}, 고른 연결이 사라지면 '선택한 연결 없음'·'—' {gone}, 돌아오면 '연결 대기' {back}, 설정 파일을 쓸 수 없어도 끄면 줄이 사라지고 닿지 않음 {closed}, 송출을 중지했고 저장하지 못했다고 알림 {told})");
     lines.Add($"main-scale-unsaved: {(scaleKept?"맞음":"틀림")}(설정 파일을 쓸 수 없을 때 앱 표시 크기를 바꾸면 선택과 옆의 글이 저장된 값으로 돌아가고 파일은 그대로)");
     lines.Add($"main-hold: {(held?"맞음":"틀림")}(게임 화면을 확인할 수 없다는 안내는 감지 상태가 들어와도 남고, 같은 오류가 다시 와도 시간을 다시 세지 않으며, 시간이 지나면 가장 새 감지 상태를 보임)");
     main.Close();

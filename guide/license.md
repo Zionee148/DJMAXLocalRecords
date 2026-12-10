@@ -12,7 +12,7 @@
 
 | 자료 | 출처 | 용도 |
 | --- | --- | --- |
-| 곡 정보 | [V-ARCHIVE OPEN API](https://v-archive.net/info/manual/api) | 곡 목록과 버튼·난이도별 패턴 정보를 표시합니다. |
+| 곡 정보·재킷 | [V-ARCHIVE](https://v-archive.net) ([OPEN API](https://v-archive.net/info/manual/api)) | 곡 목록과 버튼·난이도별 패턴 정보를 표시합니다. 밴 화면 하드·맥스는 재킷 그림에서 만든 곡 식별 데이터로 곡을 구분하며, 재킷 그림은 포함하지 않습니다. |
 | 숫자 표본·SCORE 모델 | 게임 화면에서 얻은 숫자 표본과 자체 학습한 모델 | 플레이 화면에서 SCORE를 찾아 읽습니다. |
 | 동명곡 식별 자료 | 제작자가 직접 녹화한 게임 소리 | 소리에서 추출한 특징으로 같은 제목의 곡을 구분합니다. 원본 영상이나 음원 파일은 포함하지 않습니다. |
 | 화면 글꼴 | SUIT, SUITE, Oxanium, Noto Sans JP | 프로그램과 OBS 오버레이의 글자를 표시합니다. |
