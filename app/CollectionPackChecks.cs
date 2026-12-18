@@ -16,7 +16,7 @@ namespace LadderRecords;
 // 이름이 같은 곡은 여기서 정하지 않고 후보를 그대로 적는다. 팩과 견주는 셈은 여기서 하지 않는다.
 //
 //   DJMAXLocalRecords.exe --collection-pack-rules <visits.json> <구간 이름 파일> <결과 파일>
-//      읽어 둔 방문마다 팩 선택의 규칙(CollectionReader.OnlyInside, CollectionPacks.Fit)을 27개 카테고리 모두로 견준다
+//      읽어 둔 방문마다 팩 선택의 규칙(CollectionReader.OnlyInside, CollectionPacks.Fit)을 카테고리 모두로 견준다
 //   DJMAXLocalRecords.exe --collection-pack-frames <녹화> <frames.tsv> <구간 이름 파일> <결과 파일>
 //      구간에 든 프레임마다 ALL 판정의 숫자(CollectionScreen.FilterDiffer)와, 빈 카테고리(FAVORITE)의 고른 줄·목록 글자 수를 잰다
 // 구간 이름 파일: 한 줄에 "번호 이름"
@@ -105,7 +105,7 @@ static partial class CollectionChecks
 {
  static Dictionary<int,string> SegmentNames(string path)=>File.ReadAllLines(path).Select(l=>l.Trim()).Where(l=>l.Length>0).Select(l=>l.Split(' ',2)).ToDictionary(p=>int.Parse(p[0]),p=>p[1].Trim());
  /// <summary>
- /// 읽어 둔 방문마다 팩 선택의 규칙을 27개 카테고리 모두로 견준다. 방문의 곡은 판독이 정한 곡, 정하지 못했으면 빈칸의 자리·카테고리와 맞는 후보 하나(Likely)로 안다.
+ /// 읽어 둔 방문마다 팩 선택의 규칙을 카테고리 모두로 견준다. 방문의 곡은 판독이 정한 곡, 정하지 못했으면 빈칸의 자리·카테고리와 맞는 후보 하나(Likely)로 안다.
  /// 제 카테고리를 골랐을 때는 모두 받아들여야 하고(다른 팩의 곡으로 보면 가져오기가 멈춘다), 다른 카테고리를 골랐을 때는 한 번도 받아들이면 안 된다.
  /// 규칙이 정하지 못하고 아티스트를 읽어야 하는 방문은 제품이 전체 가져오기와 같은 길로 아티스트를 읽는다: 여기서는 맞게 읽힌다고 보고 그 뒤의 판정을 적는다
  /// </summary>
@@ -141,7 +141,7 @@ static partial class CollectionChecks
    }
   }
   Check(unknown.Count==0,$"방문 {visits}개의 곡을 모두 안다(판독이 정한 곡, 또는 빈칸의 자리와 맞는 후보 하나){(unknown.Count==0?string.Empty:": "+string.Join(" / ",unknown))}");
-  Check(wrong.Count==0,$"방문 × 카테고리 27개 = {own+other+all}쌍에서 규칙이 틀린 것 {wrong.Count}{(wrong.Count==0?string.Empty:": "+string.Join(" / ",wrong.Take(40)))}");
+  Check(wrong.Count==0,$"방문 × 카테고리 {scopes.Count}개 = {own+other+all}쌍에서 규칙이 틀린 것 {wrong.Count}{(wrong.Count==0?string.Empty:": "+string.Join(" / ",wrong.Take(40)))}");
   notes.Add($"제 카테고리를 골랐을 때 {own}쌍(구간 {perOwn.Count}개): 모두 받아들인다. 제목만으로 {ownDirect}, 팩으로 정함 {ownByPack}({string.Join(", ",byPack)}), 아티스트를 읽어야 함 {ownByArtist}({string.Join(", ",byArtist)})");
   notes.Add($"다른 카테고리를 골랐을 때 {other}쌍: 한 번도 받아들이지 않는다. 그 화면에서 바로 멈춤 {otherOut}, 아티스트를 읽은 뒤 멈춤 {otherByArtist}({string.Join(", ",artistThenOut)})");
   notes.Add($"ALL 구간의 방문 {all}쌍: 고른 팩의 곡이라 받아들임 {allIn}, 아니라 멈춤 {allOut}");

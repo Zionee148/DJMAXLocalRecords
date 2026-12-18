@@ -21,6 +21,14 @@
 //     근거의 마지막 값은 줄지 않는 가장 긴 줄에서 나오므로 한두 번의 높은 오독에 끌려가지 않는다.
 //   - 남는 틈: 앞자리가 가려진 값이, 올바른 값을 마지막으로 읽은 뒤 한참(노트 수에 따라 1~4초) 지나서야 읽히기 시작하면 6)으로 가를 수 없다.
 //   - 6)의 값: 노트 수가 많은 곡을 아주 빨리 다시 시작하면 처음 몇 초의 값이 "앞자리만 바뀐 값"과 구별되지 않아 알아채는 것이 몇 초 늦어질 수 있다.
+//   - 6)의 "앞자리만 바뀐 값"은 근거의 노트 수로 본다. 판정이 거의 모두 100% 인 판은 진짜 노트 수의 1/2·1/5·1/10 로도 모든 값이 맞아서 근거의 노트 수가 작은 쪽에
+//     머문다(1770 → 177). 그 수로는 오를 수 있는 범위가 0.4초 만에 십만을 넘어 견줄 수 없고, 곡의 끝 무렵에 앞자리가 1초 남짓 빠져 읽힌 값들을 새 판으로 잘못 봐서
+//     그 판의 등록이 거절된다. 그래서 읽힌 값의 수로 증명되는 만큼 올려서도 본다: 노트 하나가 점수를 한 번 바꾸므로 규칙을 통과한 서로 다른 값은 노트 수보다 많을 수 없다.
+//     값이 근거의 노트 수보다 많이 읽혔으면, 그 값들을 담을 수 있는 가장 작은 배수(2·5·10배)가 진짜 노트 수의 하한이다.
+//   - 고정 때의 노트 수는 6)에 쓰지 않는다. 드물게 진짜보다 크고, 큰 수로 견주면 오를 수 있는 범위가 좁게 잡혀 진짜 다시 시작이 "앞자리만 바뀐 값"으로 설명된다
+//     (곡의 앞부분에서 다시 시작하기를 되풀이하면 끝까지 놓쳐, 앞 판과 새 판의 값이 섞이고 등록이 거절된다). 하한은 진짜보다 클 수 없으므로 그런 일이 없다.
+//   - 남는 틈: 값이 아직 적은 때(곡의 앞부분)에는 하한이 근거의 노트 수 그대로라서 위와 같은 판의 앞자리 오독을 새 판으로 잘못 본다(곡이 남아 있어 근거는 다시 쌓인다).
+//     끝 무렵이라도 화면이 2초쯤 읽히지 않은 뒤에 앞자리 오독이 이어지면 하한으로는 가를 수 없다.
 //   - 규칙에 맞는다는 것만으로 올바른 판독이나 재시작이 증명되지는 않는다. 그래서 잘못 알아챘을 때의 피해가 작게 했다:
 //     새 판으로 보면 그때까지의 점수 이력만 버리고 자리는 그대로 둔다. 근거는 몇 초 안에 다시 쌓인다.
 namespace DjmaxScore;
@@ -29,6 +37,8 @@ internal sealed class RestartWatch
 {
     public const int Need = 6;                            // 이어진 서로 다른 값의 수
     private const int LeadingStep = 100_000;              // 맨 앞자리(십만 자리) 하나의 값
+    private static readonly int[] Scales = { 1, 2, 5, 10 };   // 근거의 노트 수가 진짜의 몇 분의 일일 수 있는가(ScoreRules.RefineNotes 와 같다)
+    private const double Spare = 1.1;                     // 규칙을 통과한 값에 오독이 섞였을 몫
 
     private readonly List<(double At, int Value)> _run = new();
     private int _distinct;
@@ -40,15 +50,16 @@ internal sealed class RestartWatch
 
     /// <summary>
     /// 플레이 중 읽어 둔 값 하나. high 는 지금 판의 지난 값(없으면 0), highAt 은 그것을 읽은 시각, notes 는 고정 때 맞춘 노트 수
-    /// (진짜 노트 수이거나 그 1/2, 1/5 이다. 그래서 이것으로 잰 한도는 진짜 한도보다 좁지 않다),
+    /// (거의 언제나 진짜 노트 수이거나 그 1/2, 1/5 이다. 드물게 진짜보다 크다: Locator.RefineLock), riseNotes 는 한도를 잴 때의 노트 수(RiseLimit)다.
+    /// 산식 격자는 notes 로, 오를 수 있는 한도는 riseNotes 로 본다: notes 가 진짜보다 클 때 그것으로 한도를 재면 새 판의 정상적인 오름이 매번 넘어서 새 판을 끝까지 놓친다.
     /// evidence 는 앞 판의 값들로 만든 검산 근거를 알려 주는 함수(계산이 무거워 새 판으로 보기 직전에만 부른다). 새 판으로 볼 때 true.
     /// </summary>
-    public bool Offer(double at, int value, bool clear, int high, double highAt, int notes, Func<PlayEvidence> evidence, double maxNotesPerSecond)
+    public bool Offer(double at, int value, bool clear, int high, double highAt, int notes, int riseNotes, Func<PlayEvidence> evidence, double maxNotesPerSecond)
     {
         if (!clear || value <= 0) return false;
-        if (high <= 0 || notes <= 0 || value >= high) { Reset(); return false; }
+        if (high <= 0 || notes <= 0 || riseNotes <= 0 || value >= high) { Reset(); return false; }
         bool OnLattice(int v) => ScoreRules.OnLattice(v, notes) || (notes * 2 <= 4000 && ScoreRules.OnLattice(v, notes * 2));
-        double fromZero = (maxNotesPerSecond * Math.Max(0.0, at - highAt) + 2) * ScoreRules.MaxScore / notes + 1;
+        double fromZero = (maxNotesPerSecond * Math.Max(0.0, at - highAt) + 2) * ScoreRules.MaxScore / riseNotes + 1;
         bool Starts(int v) => (long)v * 2 < high && OnLattice(v) && v <= fromZero;
         if (_run.Count == 0)
         {
@@ -56,7 +67,7 @@ internal sealed class RestartWatch
             return false;
         }
         var (lastAt, last) = _run[^1];
-        double limit = (maxNotesPerSecond * Math.Max(0.0, at - lastAt) + 2) * ScoreRules.MaxScore / notes + 1;
+        double limit = (maxNotesPerSecond * Math.Max(0.0, at - lastAt) + 2) * ScoreRules.MaxScore / riseNotes + 1;
         if (value < last || !OnLattice(value) || value - last > limit)
         {
             Reset();
@@ -70,28 +81,31 @@ internal sealed class RestartWatch
         if (play.NoteCount > 0)
         {
             if (ScoreRules.VerifySequence(_run.Select(x => x.Value).ToArray(), play.NoteCount).Any(k => !k)) { Reset(); return false; }
-            if (!NewAgainst(play, notes, maxNotesPerSecond)) { Reset(); return false; }
+            if (!NewAgainst(play, riseNotes, maxNotesPerSecond)) { Reset(); return false; }
         }
         return true;
     }
 
     /// <summary>6) 앞 판의 근거에 견주어도 새 판의 시작인가.</summary>
-    private bool NewAgainst(PlayEvidence play, int notes, double maxNotesPerSecond)
+    private bool NewAgainst(PlayEvidence play, int riseNotes, double maxNotesPerSecond)
     {
         var (firstAt, first) = _run[0];
         // 근거의 마지막 값이 이미 이 줄 안의 것이면(앞 판이 짧아 새 판의 값들이 근거가 됨) 견줄 앞 판의 값이 없다.
         if (play.LastPlayValue is not int level || play.LastPlayAt is not double levelAt || levelAt >= firstAt) return true;
         double gap = firstAt - levelAt;
         if ((long)first * 2 >= level) return false;
-        if (first > (maxNotesPerSecond * gap + 2) * ScoreRules.MaxScore / notes + 1) return false;
+        if (first > (maxNotesPerSecond * gap + 2) * ScoreRules.MaxScore / riseNotes + 1) return false;
         // 맨 앞자리만 바뀌거나 빠진 값인가: 십만의 배수를 더하면 앞 판의 점수가 그 사이에 오를 수 있는 범위 안에 들어온다.
         // 그 범위가 십만보다 좁을 때만 본다(넓으면 어떤 값이든 들어맞아 가를 수 없다. 진짜 다시 시작은 불러오는 시간 때문에 대개 여기에 든다).
-        double rise = (maxNotesPerSecond * gap + 2) * ScoreRules.MaxScore / play.NoteCount + 1;
-        if (rise < LeadingStep)
+        // 범위는 근거의 노트 수로 재고, 읽힌 값이 그 노트 수보다 많으면 그 값들을 담을 수 있는 가장 작은 배수(진짜 노트 수의 하한)로도 잰다.
+        // 한쪽으로라도 설명되면 새 판으로 보지 않는다. 진짜보다 클 수 있는 수(고정 때의 노트 수)로는 재지 않는다.
+        long over = (((long)first - level) % LeadingStep + LeadingStep) % LeadingStep;
+        bool Explains(int count)
         {
-            long over = (((long)first - level) % LeadingStep + LeadingStep) % LeadingStep;
-            if (over <= rise) return false;
+            double rise = (maxNotesPerSecond * gap + 2) * ScoreRules.MaxScore / count + 1;
+            return rise < LeadingStep && over <= rise;
         }
-        return true;
+        int proven = play.NoteCount * Scales.FirstOrDefault(k => play.PlayValuesVerified <= play.NoteCount * k * Spare, Scales[^1]);
+        return !Explains(play.NoteCount) && !Explains(proven);
     }
 }

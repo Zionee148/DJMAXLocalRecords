@@ -16,6 +16,7 @@ public sealed record TrackerOptions
     public int PoseBudget { get; init; } = 4;              // 고정 전: 기울여 읽어 보기를 화면마다 이만큼씩 (Locator)
     public int ColdEvery { get; init; } = 5;               // 고정 전: 값이 안 바뀌는 자리는 이만큼의 화면에 한 번만 (Locator)
     public double PartWait { get; init; } = 5.0;           // 고정 전: 더 긴 숫자열의 앞자리만 읽는 자리는 이만큼(초)까지 고정을 미룬다 (Locator)
+    public bool RefineLock { get; init; } = true;          // 고정 전: 고정 조건을 셀 때 노트 수를 바로잡는다 (Locator)
     public double GrowEvery { get; init; } = 0.5;          // 고정 뒤: 영역을 넓힐지 보는 간격
     public double FollowEvery { get; init; } = 0.2;        // 고정 뒤: 움직이는 점수판을 따라가는 간격 (움직이는지 알아보는 동안에도 이 간격으로 본다)
     public double WatchMoving { get; init; } = 10.0;       // 고정 뒤 이만큼(초)은 움직이는지 알아보려고 FollowEvery 간격으로 탐지 모델을 돌린다
@@ -79,6 +80,9 @@ public sealed class ScoreTracker
     public bool Locked { get; private set; }
     public double LockAt { get; private set; }
     public int Notes { get; private set; }
+    /// <summary>오를 수 있는 한도를 잴 때의 노트 수 (RiseLimit).</summary>
+    public int RiseNotes => _rise?.Notes ?? 0;
+    private RiseLimit? _rise;
     public Pose? Pose { get; private set; }
     public bool IsMoving { get; private set; }
     public double MovingAt { get; private set; }
@@ -96,7 +100,7 @@ public sealed class ScoreTracker
         _finder = finder; _reader = reader; _options = options ?? new TrackerOptions();
         _bandX0 = bandX0; _bandTop = bandTop; _screenWidth = screenWidth;
         _skip = skip?.Shift(-bandX0, -bandTop);
-        _locator = new Locator(finder, reader) { PoseBudget = _options.PoseBudget, ColdEvery = _options.ColdEvery, PartWait = _options.PartWait, Skip = _skip };
+        _locator = new Locator(finder, reader) { PoseBudget = _options.PoseBudget, ColdEvery = _options.ColdEvery, PartWait = _options.PartWait, RefineLock = _options.RefineLock, Skip = _skip };
     }
 
     /// <summary>지금 읽는 영역(화면 전체 좌표). 고정 전이면 null.</summary>
@@ -115,7 +119,7 @@ public sealed class ScoreTracker
             _wide = new Box(Math.Max(-_bandX0, found.Box.X0), found.Box.Y0, Math.Min(_screenWidth - _bandX0, found.Box.X1), found.Box.Y1);
             _area = _wide; _firstWidth = _wide.Width;
             _tops.Add(_wide.Y0); _bottoms.Add(_wide.Y1);
-            Locked = true; LockAt = at; Notes = found.Notes; Pose = found.Pose;
+            Locked = true; LockAt = at; Notes = found.Notes; _rise = new RiseLimit(found.RiseNotes, found.Notes); Pose = found.Pose;
             Steps.Add((at, _area.Shift(_bandX0, _bandTop)));
             _lastGrow = _lastFinder = double.NegativeInfinity;
             _now = at;
@@ -276,6 +280,7 @@ public sealed class ScoreTracker
             if (_fits.Count > TrustWindow && _fits.Dequeue()) _fitCount--;
         }
         _misses = fit ? 0 : _misses + 1;
+        _rise?.Offer(_now, reading.Value, reading.Clear);
         return (reading, retried);
     }
 
@@ -364,7 +369,7 @@ public sealed class ScoreTracker
         if (value <= 0 || Notes <= 0 || value < _lastValue) return false;
         if (!ScoreRules.OnLattice(value, Notes) && !(Notes * 2 <= 4000 && ScoreRules.OnLattice(value, Notes * 2))) return false;
         if (_lastValue == 0) return true;
-        return value - _lastValue <= (_options.MaxNotesPerSecond * Math.Max(0.0, at - _lastValueAt) + 2) * ScoreRules.MaxScore / Notes + 1;
+        return value - _lastValue <= (_options.MaxNotesPerSecond * Math.Max(0.0, at - _lastValueAt) + 2) * ScoreRules.MaxScore / RiseNotes + 1;
     }
 
     /// <summary>지금 판에서 가장 최근에 읽은 "점수로 볼 수 있는 값"(없으면 0).</summary>
@@ -376,6 +381,7 @@ public sealed class ScoreTracker
     public void StartOver(int value, double at)
     {
         _lastValue = value; _lastValueAt = at; _lowValue = 0;
+        _rise?.StartOver();
     }
 
     private void Remember(int value)

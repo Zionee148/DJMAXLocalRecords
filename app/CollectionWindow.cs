@@ -127,7 +127,7 @@ sealed class CollectionWindow:CompactDialog
    // 가져올 범위. 둘 다 처음에 만들고 팩 고르기는 '팩 선택'일 때만 보인다. 팩의 차례는 게임의 카테고리 차례다(CollectionPacks)
    var pick=new FlowLayoutPanel(){AutoSize=true,WrapContents=false,Margin=new(0,10,0,0)};
    scopeKind=new ThemedCombo(){DropDownStyle=ComboBoxStyle.DropDownList,Width=150,Roomy=true,AccessibleName="가져올 범위",Margin=Padding.Empty};scopeKind.Items.AddRange(new object[]{ScopeAll,ScopePack});
-   scopePack=new ThemedCombo(){DropDownStyle=ComboBoxStyle.DropDownList,Width=200,Roomy=true,AccessibleName="가져올 팩",Margin=new(8,0,0,0)};foreach(var pack in CollectionPacks.All)scopePack.Items.Add(pack);   // 펼친 목록의 높이는 Windows 에 맡긴다: 27개가 한 번에 보이고, 위아래 어느 쪽에도 다 들어가지 않으면 상자를 덮고 작업 영역 안에 놓인다(창 검사가 잰다)
+   scopePack=new ThemedCombo(){DropDownStyle=ComboBoxStyle.DropDownList,Width=200,Roomy=true,AccessibleName="가져올 팩",Margin=new(8,0,0,0)};foreach(var pack in CollectionPacks.All)scopePack.Items.Add(pack);   // 펼친 목록의 높이는 Windows 에 맡긴다: 28개가 한 번에 보이고, 위아래 어느 쪽에도 다 들어가지 않으면 상자를 덮고 작업 영역 안에 놓인다(창 검사가 잰다)
    scopeKind.SelectedIndex=0;scopePack.SelectedIndex=0;scopePack.Visible=false;
    scopeKind.SelectedIndexChanged+=(_,_)=>ScopeChanged();scopePack.SelectedIndexChanged+=(_,_)=>ScopeChanged();
    pick.Controls.Add(scopeKind);pick.Controls.Add(scopePack);col.Controls.Add(pick);

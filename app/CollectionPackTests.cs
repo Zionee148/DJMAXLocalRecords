@@ -15,7 +15,7 @@ static class CollectionPackTests
   {
    var problems=CollectionPacks.Problems(catalog);
    Check(problems.Count==0,"the category table matches the catalog"+(problems.Count>0?": "+string.Join(" / ",problems):""));
-   Check(CollectionPacks.All.Count==27&&CollectionPacks.All.Sum(p=>CollectionPacks.Songs(catalog,p).Count())==catalog.Songs.Count,"27 categories, and every song of the catalog is in exactly one of them");
+   Check(CollectionPacks.All.Count==28&&CollectionPacks.All.Sum(p=>CollectionPacks.Songs(catalog,p).Count())==catalog.Songs.Count,"28 categories, and every song of the catalog is in exactly one of them");
    Check(CollectionPacks.Of("PLI3")?.Name=="PLI"&&CollectionPacks.Of("EZ2")?.Name=="MUSIC GAME"&&CollectionPacks.Of("TEK")?.Name=="VARIETY"&&CollectionPacks.Of("없는 팩")==null&&CollectionPacks.Named("FAVORITE")==null&&CollectionPacks.Named("ALL")==null,
     "a bundle category holds several packs; FAVORITE and ALL are not in the table");
    var first=CollectionPacks.All[0];var scope=CollectionPacks.Scope(catalog,first);

@@ -61,7 +61,7 @@ static class Program
  if(args.Length==6&&args[0]=="--collection-scan-stills"){CollectionScanChecks.Stills(catalog,args[1],args[2],int.Parse(args[3]),int.Parse(args[4]),args[5]);return;}   // 멈춘 실제 화면에서 고른 줄·목록의 끝·위아래 줄의 아티스트를 읽어 본다
  if(args.Length>=6&&args[0]=="--collection-read-check"){CollectionChecks.Read(catalog,args[1],int.Parse(args[2]),int.Parse(args[3]),args[4],args[5],args[6..]);return;}   // 컬렉션 화면을 읽는 코드에 녹화를 넣어 견줄 값과 견준다
  if(args.Length==5&&args[0]=="--collection-pack-read"){CollectionChecks.PackRead(catalog,args[1],int.Parse(args[2]),int.Parse(args[3]),args[4]);return;}   // 카테고리(필터)를 바꿔 가며 찍은 녹화를 제품의 판독으로 읽어 필터마다의 곡을 적는다
- if(args.Length==4&&args[0]=="--collection-pack-rules"){CollectionChecks.PackRules(catalog,args[1],args[2],args[3]);return;}   // 그 판독(visits.json)에 팩 선택의 규칙을 27개 카테고리 모두로 견줘 본다
+ if(args.Length==4&&args[0]=="--collection-pack-rules"){CollectionChecks.PackRules(catalog,args[1],args[2],args[3]);return;}   // 그 판독(visits.json)에 팩 선택의 규칙을 카테고리 모두로 견줘 본다
  if(args.Length==5&&args[0]=="--collection-pack-frames"){CollectionChecks.PackFrames(args[1],args[2],args[3],args[4]);return;}   // 그 녹화의 프레임마다 ALL 판정과 빈 목록 판정의 숫자를 잰다
  if(args.Length==3&&args[0]=="--collection-apply-measure"){CollectionApplyTests.Measure(catalog,args[1],args[2]);return;}   // 실제로 읽은 값으로 컬렉션 가져오기의 셈·저장·되돌리기를 잰다(합성 프로필)
  if(args.Length is 2 or 3&&args[0]=="--catalog-update-check"){CatalogUpdateChecks.Run(catalog,args[1],args.Length==3?args[2]:null);return;}   // 곡 목록을 바꾼 뒤 늘어난 곡·패턴을 앱이 쓰는지 본다(tools\update_catalog.py 의 다음 차례)

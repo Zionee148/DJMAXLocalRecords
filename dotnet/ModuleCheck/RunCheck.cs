@@ -76,7 +76,7 @@ public static class RunCheck
             times.Sort();
             var info = new
             {
-                id = c.Id, frames = n, locked = tracker.Locked, lockAt = tracker.Locked ? tracker.LockAt : -1.0, notes = tracker.Notes,
+                id = c.Id, frames = n, locked = tracker.Locked, lockAt = tracker.Locked ? tracker.LockAt : -1.0, notes = tracker.Notes, riseNotes = tracker.RiseNotes,
                 pose = tracker.Pose is Pose p ? new[] { p.Angle, p.Center, p.Band } : null, moving = tracker.IsMoving, movingAt = tracker.IsMoving ? tracker.MovingAt : -1.0,
                 steps = tracker.Steps.Select(s => new[] { s.At, s.Area.X0, s.Area.Y0, s.Area.X1, s.Area.Y1 }).ToArray(),
                 finderRuns = tracker.FinderRuns, compareReads = tracker.CompareReads, shifts = tracker.Shifts, reread = tracker.Reread, checks = tracker.Checks, nudged = tracker.Nudged, kept = tracker.Kept, lockHolds = tracker.LockHolds, workers,

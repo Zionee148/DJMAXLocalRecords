@@ -1,6 +1,6 @@
 {
   "Source": "https://v-archive.net/db/v2/songs.json",
-  "RetrievedAt": "2026-12-03T13:15:46Z",
+  "RetrievedAt": "2026-12-17T12:12:03Z",
   "Songs": [
     {
       "Id": "varchive:0",
@@ -8126,12 +8126,20 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
           "Button": 5,
           "Pattern": "HARD"
         },
         {
           "Button": 5,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
         },
         {
           "Button": 6,
@@ -8142,12 +8150,20 @@
           "Pattern": "NORMAL"
         },
         {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
           "Button": 8,
           "Pattern": "HARD"
         },
         {
           "Button": 8,
           "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
         }
       ]
     },
@@ -57782,6 +57798,1466 @@
       "Name": "Code:Limette",
       "Artist": "Reku Mochizuki",
       "Pack": "CP",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:847",
+      "SourceId": 847,
+      "Name": "atashidesu (feat. Hatsune Miku)",
+      "Artist": "Sobrem",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:848",
+      "SourceId": 848,
+      "Name": "Cattleya",
+      "Artist": "onoken",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:849",
+      "SourceId": 849,
+      "Name": "CRAVING",
+      "Artist": "SAINT MILLER",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:850",
+      "SourceId": 850,
+      "Name": "Cross Destiny (feat. Moreen)",
+      "Artist": "INFX",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:851",
+      "SourceId": 851,
+      "Name": "delphinium",
+      "Artist": "Ruxxi",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:852",
+      "SourceId": 852,
+      "Name": "Eternal Devotion",
+      "Artist": "Carbon Systems",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:853",
+      "SourceId": 853,
+      "Name": "Eternalize",
+      "Artist": "causeluve",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:854",
+      "SourceId": 854,
+      "Name": "Femme Fatale",
+      "Artist": "M2U x Guriri",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:855",
+      "SourceId": 855,
+      "Name": "INTEGRAL ELEMENT",
+      "Artist": "kuro",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:856",
+      "SourceId": 856,
+      "Name": "INTO THE CHAOS",
+      "Artist": "Yuta Imai",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:857",
+      "SourceId": 857,
+      "Name": "Load It Up (feat. GIL HAK MI, RVNBAEK)",
+      "Artist": "MINIMONSTER",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:858",
+      "SourceId": 858,
+      "Name": "NB RANGER : Eternal Promise (feat. A.MON, JUNGMATO)",
+      "Artist": "NieN",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:859",
+      "SourceId": 859,
+      "Name": "New Way (feat. Juffie)",
+      "Artist": "eeu",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:860",
+      "SourceId": 860,
+      "Name": "overdose (feat. Furu)",
+      "Artist": "ESAI",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:861",
+      "SourceId": 861,
+      "Name": "PARALLAX TRACE (feat. H1AH)",
+      "Artist": "Springhead",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:862",
+      "SourceId": 862,
+      "Name": "Rush (feat. SUMMER CAKE)",
+      "Artist": "ned x chomin",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:863",
+      "SourceId": 863,
+      "Name": "SPIKE!!! (feat. Letsu)",
+      "Artist": "VOLTA",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:864",
+      "SourceId": 864,
+      "Name": "Sync-Holic (feat. VOYOON)",
+      "Artist": "IMLAY x Silly Silky",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:865",
+      "SourceId": 865,
+      "Name": "To. Jealousy (feat. uyu)",
+      "Artist": "Miiro",
+      "Pack": "VS1",
+      "Charts": [
+        {
+          "Button": 4,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 4,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 4,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 4,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 5,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 5,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 5,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 5,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 6,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 6,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 6,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 6,
+          "Pattern": "SC"
+        },
+        {
+          "Button": 8,
+          "Pattern": "HARD"
+        },
+        {
+          "Button": 8,
+          "Pattern": "MAXIMUM"
+        },
+        {
+          "Button": 8,
+          "Pattern": "NORMAL"
+        },
+        {
+          "Button": 8,
+          "Pattern": "SC"
+        }
+      ]
+    },
+    {
+      "Id": "varchive:866",
+      "SourceId": 866,
+      "Name": "When We Fade",
+      "Artist": "VoidRover",
+      "Pack": "VS1",
       "Charts": [
         {
           "Button": 4,

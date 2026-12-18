@@ -170,7 +170,7 @@ public sealed class ScoreModule : IDisposable
             {
                 // 지난 값은 이 화면을 읽기 전의 것으로 견준다(Read 가 값을 받아들이면 지난 값이 바뀐다). 낮은 값은 받아들여지지 않으므로 순서는 상관없다.
                 s.Play.Offer(at, r.Value, r.Clear);
-                if (s.Restart.Offer(at, r.Value, r.Clear, s.Tracker.LastValue, s.Tracker.LastValueAt, s.Tracker.Notes, () => s.Play.Evidence(), _options.Judge.MaxNotesPerSecond))
+                if (s.Restart.Offer(at, r.Value, r.Clear, s.Tracker.LastValue, s.Tracker.LastValueAt, s.Tracker.Notes, s.Tracker.RiseNotes, () => s.Play.Evidence(), _options.Judge.MaxNotesPerSecond))
                     StartOver(s, at);
             }
             if (!was || Location.Area != AreaOf(s.Tracker))

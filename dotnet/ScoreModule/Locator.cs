@@ -4,13 +4,15 @@
 //   2) 추적 후보마다 그 자리를 판독기로 읽어 값을 쌓는다.
 //   3) 쌓인 값이 어떤 노트 수의 점수 규칙대로 오르면(규칙 통과한 서로 다른 값 LockValues 개) 그 추적 후보를 고정한다.
 //      콤보·배속·장식 숫자는 여기서 떨어진다. 기어 종류·좌표를 미리 알지 못한다.
+//      (모듈에서만. RefineLock) 맞춘 노트 수로 조건을 채우지 못하면, 바로잡은 노트 수(2·5·10배)로도 세어 본다.
 //   4) 2초 넘게 지켜봤는데 거의 읽히지 않는 자리는 기운 줄일 수 있다. 여러 자세로 읽어 보고 훨씬 또렷이 읽히는 자세가 있으면
 //      그 자세로 읽는 하위 추적 후보(Track.Child)를 둔다. 하위 추적 후보도 점수 규칙을 통과해야만 고정된다.
 //   5) (모듈에서만. PartWait) 조건을 채운 추적 후보가 같은 줄의 다른 추적 후보가 읽는 더 긴 숫자열의 앞자리만 읽고 있으면, 그 다른 추적 후보가 조건을 채울 때까지 고정을 잠깐 미룬다.
 namespace DjmaxScore;
 
 /// <summary>고정 결과. Box 는 받은 그림(띠)의 좌표다.</summary>
-public sealed record LockResult(Box Box, double At, int Notes, Pose? Pose, int Tracks);
+/// <summary>Notes 는 바로잡은 노트 수(산식 격자를 볼 때 쓴다), RiseNotes 는 바로잡기 전의 작은 쪽(오를 수 있는 한도를 잴 때 이것으로 시작한다: RiseLimit).</summary>
+public sealed record LockResult(Box Box, double At, int Notes, int RiseNotes, Pose? Pose, int Tracks);
 
 public sealed class Locator
 {
@@ -120,12 +122,35 @@ public sealed class Locator
     public double PartWait { get; init; } = 0;
 
     /// <summary>
+    /// 고정 조건을 셀 때 노트 수를 바로잡을 것인가. 거짓이면 FitNotes 가 고른 수로만 센다(Python 시제품과 같다. 대조용).
+    ///
+    /// 까닭: 판정이 모두 10% 단위인 동안에는 진짜 노트 수의 1/5·1/10 도 산식 격자에 똑같이 맞아서 FitNotes 가 작은 수를 고른다(1770 → 177).
+    /// 그 수로는 100% 가 아닌 판정 하나마다 증가폭이 규칙에서 벗어나 앞뒤의 값이 버려지므로, 제대로 읽고 있는 자리가 조건을 채우지 못한다
+    /// (노트 수가 5의 배수이고 처음 값들에 100% 아닌 판정이 있는 판. V STAGE RIGHT 의 RE;DIEIN 4B SC 에서 고정이 기어가 뜬 뒤 45.9초였다).
+    /// FitNotes 가 고른 수로 이미 조건을 채우는 추적 후보는 전과 똑같이 다룬다.
+    /// 알려진 한계: 배수가 크면 산식 격자가 촘촘해져 잘못 읽은 값도 우연히 통과한다. 그때는 고정 결과의 노트 수가 진짜보다 클 수 있다
+    /// (270개 가운데 하나: 798 을 3990 으로. 맨 앞자리가 빠진 채 읽힌 값들이 함께 통과했다. 자리와 최종 점수는 맞았다).
+    /// 그 수로 "오를 수 있는 한도"를 재면 진짜 오름을 막으므로, 한도에 쓰는 수는 따로 정한다(RiseLimit).
+    /// </summary>
+    public bool RefineLock { get; init; } = false;
+
+    /// <summary>
     /// 점수 자리를 찾지 않는 곳(받는 그림의 좌표). 없으면 그림 전체에서 찾는다(Python 시제품과 같다. 대조용).
     /// 추적 후보의 영역(최근 검출 영역들의 가운데 값)의 가운데가 이 안에 있는 동안 그 추적 후보는 읽지 않고, 기울여 읽어 보지 않고, 고정하지 않는다.
     /// 추적 후보 자체는 전과 같이 만든다: 다른 추적 후보의 번호(띄엄띄엄 읽는 차례)가 이 설정 때문에 달라지지 않게 하려는 것이다.
     /// </summary>
     public Box? Skip { get; init; }
     public const double PartSeen = 1.0;       // 앞자리로 읽힌 것이 이만큼(초) 안에 본 일이어야 미룬다
+
+    /// <summary>읽은 값 가운데 그 노트 수의 점수 규칙을 통과한 서로 다른 값.</summary>
+    private static HashSet<int> Passed(List<int> values, int notes)
+    {
+        bool[] keep = ScoreRules.VerifySequence(values, notes);
+        var good = new HashSet<int>();
+        for (int k = 0; k < keep.Length; k++)
+            if (keep[k]) good.Add(values[k]);
+        return good;
+    }
 
     /// <summary>방금 넣은 화면에서 한 판독 횟수(그대로 읽기, 기울여 읽어 보기). 처리 시간을 가늠하려고 둔다.</summary>
     public int LastReads { get; private set; }
@@ -350,10 +375,12 @@ public sealed class Locator
             if (seen.Count < 15) continue;
             int? fit = ScoreRules.FitNotes(seen);
             if (fit is null) continue;
-            bool[] keep = ScoreRules.VerifySequence(t.Values, fit.Value);
-            var good = new HashSet<int>();
-            for (int k = 0; k < keep.Length; k++)
-                if (keep[k]) good.Add(t.Values[k]);
+            HashSet<int> good = Passed(t.Values, fit.Value);
+            if (good.Count < LockValues && RefineLock)
+            {
+                int refined = ScoreRules.RefineNotes(t.Values, fit.Value);
+                if (refined != fit.Value) good = Passed(t.Values, refined);
+            }
             if (good.Count < LockValues) continue;
             if (PartWait > 0 && Held(t, at)) continue;
             // 바로 읽히는 추적 후보가 조건을 채웠으면 기울여 읽는 하위 추적 후보보다 그것을 먼저 쓴다
@@ -364,6 +391,6 @@ public sealed class Locator
                 pick = (top, t, fit.Value); pickStraight = straight;
             }
         }
-        return pick is null ? null : new LockResult(pick.Value.Track.Box, at, PoseBudget > 0 || ColdEvery > 1 ? ScoreRules.RefineNotes(pick.Value.Track.Values, pick.Value.Notes) : pick.Value.Notes, pick.Value.Track.Pose, _tracks.Count);
+        return pick is null ? null : new LockResult(pick.Value.Track.Box, at, PoseBudget > 0 || ColdEvery > 1 ? ScoreRules.RefineNotes(pick.Value.Track.Values, pick.Value.Notes) : pick.Value.Notes, pick.Value.Notes, pick.Value.Track.Pose, _tracks.Count);
     }
 }

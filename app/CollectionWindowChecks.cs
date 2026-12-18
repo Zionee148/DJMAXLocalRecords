@@ -298,7 +298,7 @@ static class CollectionWindowChecks
     Check(before==after&&before==$"{CollectionWindow.ReadyAll} | ALL | 팩 고르기 숨김"&&picked==$"{CollectionWindow.ReadyPack} | RESPECT V | 팩 RESPECT V"&&longest.EndsWith("| TECHNIKA TUNE Q | 팩 TECHNIKA TUNE Q")&&pickedShown.Contains("Space로 상세 점수 화면을 열고, 좌우 방향키로 카테고리를 바꿉니다.")&&widths.All(w=>w.Path<=w.Room&&w.Window==widths[0].Window),
      $"준비 화면: '전체 가져오기'면 ALL, '팩 선택'이면 고른 카테고리의 목록을 열라고 안내하고 Space·좌우 방향키 조작을 적는다. 어느 카테고리를 골라도 경로 줄이 내용의 너비 안이고 창의 너비가 그대로다(경로의 너비 {string.Join(" ",widths.Select(w=>w.Path))} / 내용 {widths[0].Room}) [{before} → {picked} → {after}]");
    }
-   // 펼친 팩 목록(27줄)은 따로 뜨는 창이다: 창을 화면의 위·가운데·아래에 두고 펴서 목록이 놓인 자리를 잰다
+   // 펼친 팩 목록(28줄)은 따로 뜨는 창이다: 창을 화면의 위·가운데·아래에 두고 펴서 목록이 놓인 자리를 잰다
    using(var window=new CollectionWindow(catalog,"기본"){FinishToFront=false,TopMost=true})
    {
     window.Show();window.ChooseScope(rvPack);Pump();

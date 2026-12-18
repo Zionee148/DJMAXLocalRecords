@@ -1,8 +1,9 @@
 namespace LadderRecords;
 // 컬렉션 가져오기의 '팩 선택': 게임의 COLLECTION → PLAY INFO → MUSIC DATA 에서 Space 로 연 상세 점수 화면의 카테고리(←·→ 로 바꾼다)와,
 // 그 카테고리의 목록에 나오는 곡 목록의 팩(Song.Pack).
-// 차례와 구성은 카테고리 28개를 첫 곡부터 마지막 곡까지 찍은 녹화를 제품의 판독으로 읽어 확인했다:
-// 곡 목록의 팩 45개가 카테고리 하나씩에 들고, 한 카테고리에 여러 팩이 드는 것은 MUSIC GAME·VARIETY·PLI 셋이다.
+// 게임의 카테고리 가운데 ALL 과 FAVORITE 를 뺀 28개에 곡 목록의 팩 46개를 나눠 넣는다. 팩 하나는 카테고리 하나에만 들고,
+// 한 카테고리에 여러 팩이 드는 것은 MUSIC GAME·VARIETY·PLI 셋이다.
+// 차례와 구성은 카테고리마다 첫 곡부터 마지막 곡까지 찍은 녹화를 제품의 판독으로 읽어 맞췄다.
 // FAVORITE 는 팩이 아니라 사용자가 고른 곡이라 넣지 않는다.
 // 곡 목록에 새 팩이 생기면 여기에 넣는다. 넣지 않으면 자체 검사(--self-test)와 곡 목록 검사(--catalog-update-check)가 실패한다.
 
@@ -30,7 +31,7 @@ static class CollectionPacks
  /// <summary>게임에 보이는 차례대로(ALL 과 FAVORITE 는 뺀다)</summary>
  public static readonly IReadOnlyList<CollectionPack> All=new CollectionPack[]
  {
-  new("RESPECT V",new[]{"RV"}),new("RESPECT",new[]{"R"}),
+  new("RESPECT V",new[]{"RV"}),new("RESPECT",new[]{"R"}),new("V STAGE",new[]{"VS1"}),
   new("V LIBERTY 5",new[]{"VL5"}),new("V LIBERTY 4",new[]{"VL4"}),new("V LIBERTY 3",new[]{"VL3"}),new("V LIBERTY 2",new[]{"VL2"}),new("V LIBERTY",new[]{"VL"}),
   new("V EXTENSION 5",new[]{"VE5"}),new("V EXTENSION 4",new[]{"VE4"}),new("V EXTENSION 3",new[]{"VE3"}),new("V EXTENSION 2",new[]{"VE2"}),new("V EXTENSION",new[]{"VE"}),
   new("TECHNIKA TUNE Q",new[]{"TQ"}),new("TECHNIKA 3",new[]{"T3"}),new("TECHNIKA 2",new[]{"T2"}),new("TECHNIKA 1",new[]{"T1"}),
