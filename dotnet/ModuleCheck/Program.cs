@@ -74,7 +74,7 @@ foreach (string line in lines)
     for (int i = 0; i < c.At.Length && c.At[i] < pressed; i++)
         if (Locked(i)) log.Offer(c.At[i], c.Values[i], c.Clear[i]);
     var timer = Stopwatch.StartNew();
-    var judge = new RegistrationJudge(pressed, log.Evidence());
+    var judge = new RegistrationJudge(pressed, log.Evidence(settle: true));
     evidenceMs += timer.Elapsed.TotalMilliseconds;
 
     // 요청 뒤: capture 간격의 캡처

@@ -59,12 +59,14 @@ public sealed class PlayLog
 
     public void Clear() { _at.Clear(); _value.Clear(); _last = -1e9; }
 
-    public PlayEvidence Evidence()
+    /// <summary>settle: 등록 요청의 근거일 때만 참(ScoreRules.SettleNotes 로 노트 수를 한 번 더 가린다). 새 판 알아채기와 치는 중 한도는 거짓으로 부른다.</summary>
+    public PlayEvidence Evidence(bool settle = false)
     {
         int reads = _value.Count(v => v > 0);
         int? fit = ScoreRules.FitNotes(_value.Where(v => v > 0));
         if (fit is null) return new PlayEvidence(reads, 0, 0, 0.0, null, null);
         int notes = ScoreRules.RefineNotes(_value, fit.Value);
+        if (settle) notes = ScoreRules.SettleNotes(_value, notes);
         bool[] keep = ScoreRules.VerifySequence(_value, notes, tolerant: true);     // 증가폭이 점수 규칙을 벗어난 구간이 드물게 있어도 그것 하나로 나머지 값을 버리지 않는다
         var distinct = new HashSet<int>();
         int last = -1, kept = 0;

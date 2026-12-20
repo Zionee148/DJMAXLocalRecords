@@ -21,9 +21,11 @@
   1. 커밋된 소스(HEAD)의 app\\ 과 dotnet\\ScoreModule\\ 을 임시 폴더에 풀어 거기서 Release 로 빌드한다.
      작업 폴더의 bin\\·obj\\ 와 커밋하지 않은 변경은 쓰지 않는다(묶음이 어느 커밋인지 분명하게 하려는 것이다).
      .NET 실행 환경을 포함해 빌드한다(받는 사람이 .NET 을 따로 설치하지 않아도 된다. 폴더가 177MB 쯤 된다).
+     디버그 정보는 넣지 않는다(넣으면 .pdb 를 빼도 DLL 안에 빌드한 자리, 곧 이 PC 의 사용자 폴더 아래 임시 폴더의 경로가 남는다).
   2. 빌드 결과에서 실행에 필요 없는 것(*.pdb, *.lib)을 빼고 앱 폴더를 만든다.
      저장소 맨 위의 LICENSE 와 licenses\\(함께 들어가는 외부 라이브러리의 라이선스·고지문 원문)를 같은 이름으로 넣는다.
      프로그램 파일 목록(update-manifest.json)을 쓴다. 자동 업데이트는 이 목록에 있는 파일만 바꾼다.
+     그 전에 프로그램 파일 모두(텍스트·이진)에서 이 PC 의 사용자 폴더 경로를 찾아, 있으면 멈춘다.
      개인 자료는 목록을 쓴 뒤에 넣으므로 목록에 들어가지 않는다.
   3. 개인용: 개인 기록 폴더에서 기록과 설정을 읽어 앱 폴더의 'UserData'에 넣는다. 그 폴더는 읽기만 한다.
      개인 기록 폴더에 'UserData'가 있으면 그 안의 것을 읽는다(v1.2.0 부터 앱이 개인 자료를 두는 자리다.
@@ -266,8 +268,11 @@ def publish_source(source: Path, publish: Path, version: str | None, properties:
     dotnet = find_tool("dotnet", r"C:\Program Files\dotnet\dotnet.exe")
     env = {**os.environ, "DOTNET_CLI_UI_LANGUAGE": "en", "DOTNET_NOLOGO": "1"}
     extra = [f"-p:Version={version}"] if version else []
+    # 디버그 정보를 넣지 않는다: 넣으면 .pdb 를 빼도 DLL 안에 빌드한 자리(이 PC 의 사용자 폴더 아래 임시 폴더)의 경로가 남는다.
+    # 명령으로 주는 속성이라 앱이 참조하는 SCORE 모듈에도 똑같이 적용된다
+    nodebug = ["-p:DebugType=none", "-p:DebugSymbols=false"]
     output = run([dotnet, "publish", str(source / PROJECT), "-c", "Release", "-r", TARGET, "--self-contained", "true",
-                  "-o", str(publish), "-v", "minimal", "--disable-build-servers", *extra, *properties], env)
+                  "-o", str(publish), "-v", "minimal", "--disable-build-servers", *nodebug, *extra, *properties], env)
     warnings = sorted({line.strip() for line in output.splitlines() if ": warning " in line})
     for line in warnings:
         print("  ! " + line)
@@ -331,9 +336,26 @@ def refuse_user_files(app: Path) -> None:
         raise Stop("개인 자료나 실행 흔적이 들어 있으면 안 되는 자리에 있다: " + ", ".join(present))
 
 
+def refuse_home_paths(app: Path) -> None:
+    """프로그램 파일에 이 PC 의 사용자 폴더 경로(빌드할 때 들어가는 것. 예: DLL 의 디버그 정보에 적히는 .pdb 의 자리)가 있으면 멈춘다.
+
+    텍스트와 이진 파일을 가리지 않고 UTF-8·UTF-16LE, 두 가지 구분자로, 대소문자를 가리지 않고 찾는다."""
+    home = Path.home().name.lower()
+    # 찾을 글도 같은 식으로 낮춘다(UTF-16LE 로 적은 한글 이름의 바이트가 A~Z 의 자리에 들 수 있다)
+    forms = [f"users{sep}{home}".encode(code).lower() for code in ("utf-8", "utf-16-le") for sep in ("\\", "/")]
+    found = []
+    for path in files_under(app):
+        data = path.read_bytes().lower()
+        if any(form in data for form in forms):
+            found.append(path.relative_to(app).as_posix())
+    if found:
+        raise Stop("프로그램 파일에 이 PC 의 사용자 폴더 경로가 들어 있다: " + ", ".join(found))
+
+
 def write_manifest(app: Path, version: str | None) -> None:
     """프로그램 파일 목록을 쓴다. 이때 앱 폴더에 있는 모든 파일이 프로그램 파일이다(개인 자료는 이 뒤에 넣는다)."""
     refuse_user_files(app)
+    refuse_home_paths(app)
     files = [{"Path": p.relative_to(app).as_posix(), "Size": p.stat().st_size, "Sha256": sha256(p)}
              for p in files_under(app) if p.name != MANIFEST or p.parent != app]
     manifest = {"Product": PRODUCT, "Version": version or "0.0.0", "Target": TARGET, "Files": files}

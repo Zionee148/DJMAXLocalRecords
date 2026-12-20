@@ -1,5 +1,5 @@
 // 새 판 알아채기 규칙(RestartWatch)만 따로 본다: 만든 연속 판독값을 넣어, 알아채야 할 때와 알아채면 안 될 때를 확인한다.
-// 영상도 모델도 쓰지 않는다. 규칙을 고칠 때 먼저 돌린다.
+// 영상도 모델도 쓰지 않는다. 규칙을 고칠 때 먼저 돌린다. '아' 절은 등록 때의 노트 수 배수 고르기(ScoreRules.SettleNotes)를 같은 방식으로 본다.
 //
 // 실행: dotnet run -c Release -- restart
 using DjmaxScore;
@@ -56,7 +56,7 @@ public static class RestartCheck
         }
         if (play is null || rise is null) return (0, "고정 안 됨", 0, 0, 0);
         double press = end + 0.1;
-        var judge = new RegistrationJudge(press, play.Evidence());
+        var judge = new RegistrationJudge(press, play.Evidence(settle: true));
         JudgeResult? result = null;
         if (judge.Blocked == "")
             for (int k = 1; k < 20 && result is null; k++) result = judge.Offer(press + k * 0.1, final, true);
@@ -288,6 +288,98 @@ public static class RestartCheck
         Check("낮은 오독 두 번", false, 399, 719561, 66.65, Unknown, new[] { (66.9, 19561), (67.1, 24448) });
         Check("오르던 낮은 값 사이에 지난 값 이상이 다시 읽힘", false, 399, 719561, 60.0, Unknown,
               new[] { (71.0, Score(300, 798)), (71.2, Score(600, 798)), (71.4, Score(900, 798)), (71.6, 720814), (71.8, Score(1200, 798)), (72.0, Score(1500, 798)), (72.2, Score(1800, 798)) });
+
+        Console.WriteLine("--- 아. 등록 때 노트 수의 배수 고르기 (고정은 흉내 내지 않고 플레이 값을 처음부터 PlayLog 에 넣는다)");
+        // 0.2초마다 묶음 하나(노트 5·4·6·7·3 을 되풀이). every 번째 묶음마다(0 이면 없음) 90% 한 노트(pair 면 두 노트), singles·weak 의 묶음에도 90% 한 노트,
+        // one 번째와 ones 의 묶음마다 한 노트는 1%, breaks 의 묶음마다 한 노트는 BREAK. 요청 전 끝의 misread 개 값은 일의 자리를 delta 만큼 높여 읽는다(합성 오독. pos 가 있으면 그 자리 숫자만 delta 만큼 옮기고 0~9 를 넘으면 그대로 둔다).
+        // again 이면 요청 전 마지막 값을 그만큼 0.2초마다 더 읽는다(요청도 그만큼 늦다). 요청 뒤에는 0.1초마다 열 번 shown(0 이면 마지막 플레이 값: 오독이 이어진다)을 주고 끝낸다. want 가 없으면 거절, 0 이면 마지막 플레이 값의 수락을 기대한다.
+        void Multiple(string name, int notes, int shown, int? want, int wantNotes, int misread = 0, int one = 0, bool pair = false, int[]? singles = null,
+                      int every = 17, int[]? weak = null, int[]? ones = null, int[]? breaks = null, int delta = 5, int again = 0, int pos = 0)
+        {
+            int[] steps = { 5, 4, 6, 7, 3 };
+            singles ??= Array.Empty<int>(); weak ??= Array.Empty<int>(); ones ??= Array.Empty<int>(); breaks ??= Array.Empty<int>();
+            var values = new List<int>();
+            int n = 0, g = 0;
+            long m = 0;
+            while (n < notes)
+            {
+                g++;
+                int c = Math.Min(steps[(g - 1) % steps.Length], notes - n);
+                n += c; m += 100L * c;
+                if ((every > 0 && g % every == 0) || weak.Contains(g)) m -= pair ? 20 : 10;
+                if (singles.Contains(g)) m -= 10;
+                if (g == one) m -= 99;
+                if (ones.Contains(g)) m -= 99;
+                if (breaks.Contains(g)) m -= 100;
+                values.Add((int)(m * 10000 / notes));
+            }
+            for (int i = values.Count - misread; i < values.Count; i++)
+                if (pos == 0) values[i] += delta;
+                else if (values[i] / pos % 10 + delta is >= 0 and <= 9) values[i] += delta * pos;
+            for (int i = 0; i < again; i++) values.Add(values[^1]);
+            if (shown == 0) shown = values[^1];
+            if (want == 0) want = values[^1];
+            var log = new PlayLog();
+            for (int i = 0; i < values.Count; i++) log.Offer(0.2 * i, values[i], true);
+            double press = 0.2 * values.Count;
+            PlayEvidence play = log.Evidence(settle: true);
+            var judge = new RegistrationJudge(press, play);
+            JudgeResult? result = null;
+            for (int k = 0; k < 10 && result is null && judge.Blocked == ""; k++) result = judge.Offer(press + 0.1 * k, shown, true);
+            if (judge.Blocked == "") result ??= judge.Expire();
+            bool accepted = result?.State == RegistrationState.Accepted;
+            bool ok = play.NoteCount == wantNotes && (want is int w ? accepted && result!.Score == w : !accepted);
+            if (!ok) bad++;
+            string got = judge.Blocked != "" ? judge.Blocked : $"{result!.State} {result.Reason} {result.Score}";
+            Console.WriteLine($"{(ok ? "맞음" : "틀림 <<<<<")} | {name}: 노트 {play.NoteCount}, 등록 {got} (기대: 노트 {wantNotes}, {(want is int x ? $"Accepted {x}" : "거절")})");
+        }
+        for (int k = 0; k <= 4; k++) Multiple($"1,000노트, 요청 전 끝의 값 {k}개와 요청 뒤를 일의 자리 5 로 읽음(진짜 998,900)", 1000, 998905, null, 1000, k);
+        foreach (int k in new[] { 3, 4 }) Multiple($"1,000노트(첫 묶음에 1%), 요청 전 끝의 값 {k}개와 요청 뒤를 일의 자리 5 로 읽음(진짜 997,910)", 1000, 997915, null, 1000, k, 1);
+        Multiple("1,000노트, 오독 없음", 1000, 998900, 998900, 1000);
+        // 진짜 바로잡을 판: 90% 가 짝으로 나와 1,034 로도 맞다가(40~73번째 묶음만 홀수) 끝 무렵에 1% 하나가 나온다. 처음 고른 수는 1,034 다.
+        foreach (int late in new[] { 390, 405 })
+            Multiple($"2,068노트, 1% 하나가 {late}번째 묶음(414묶음 가운데)", 2068, 997103, 997103, 2068, 0, late, true, new[] { 40, 73 });
+        // 합성 오답(거절해야 한다): 끝의 같은 오독이 진짜의 배수(1,000 → 2,000, 1,600 → 3,200)의 격자에 오른다
+        int[] five = { 10, 20, 30, 40, 50 };
+        Multiple("배수 격자의 끝 오독: 1,000노트(1% 는 190번째 묶음), 끝 3개와 요청 뒤를 일의 자리 +5 로 읽음(진짜 998,510)", 1000, 0, null, 200, 3, every: 0, weak: five, ones: new[] { 190 });
+        foreach (int k in new[] { 7, 8 })
+            Multiple($"배수 격자의 끝 오독: 1,600노트(첫 묶음 BREAK), 끝 {k}개와 요청 뒤를 일의 자리 +3 으로 읽음(진짜 998,250)", 1600, 0, null, 1600, k, breaks: new[] { 1 }, delta: 3);
+        Multiple("배수 격자의 끝 오독: 1,600노트(BREAK 없음), 끝 8개와 요청 뒤를 일의 자리 +3 으로 읽음(진짜 998,875)", 1600, 0, null, 1600, 8, delta: 3);
+        // 합성 오답: 진짜 수(1,000)가 고를 수(2,000)의 약수이지만 오독이 둘뿐인 판, 또는 고를 수(400)의 약수가 아닌 판
+        foreach (var (late, k) in new[] { ((193, 197), 2), ((193, 197), 3), ((196, 198), 4) })
+            Multiple($"1,000노트(1% 는 {late.Item1}·{late.Item2}번째 묶음), 끝 {k}개와 요청 뒤를 일의 자리 +5 로 읽음", 1000, 0, null, 200, k, every: 0, weak: five, ones: new[] { late.Item1, late.Item2 });
+        // 막는 조건을 넓혀도 바로잡을 판: 곡 끝의 1% 두 번으로만 큰 수가 드러난다
+        foreach (var (total, late, small) in new[] { (1000, (193, 197), 200), (1600, (312, 316), 320), (2000, (392, 396), 400), (3200, (630, 635), 640) })
+            Multiple($"{total:N0}노트(1% 는 {late.Item1}·{late.Item2}번째 묶음, 처음 고른 수 {small}), 오독 없음", total, 0, 0, total, every: 0, weak: five, ones: new[] { late.Item1, late.Item2 });
+        // 합성 오답 13건: 끝의 오독 화면이 고를 수(400)의 통과 장수를 부풀려, 진짜 수(1,000. 400 의 약수가 아님)가 견줄 수에서 빠지던 판
+        int[] first = { 1, 2, 3, 4, 5 }, tenth = { 10, 11, 12, 13, 14 };
+        foreach (var (layout, weakAt, late, k, again) in new[] {
+                     ("1~5", first, (193, 195), 6, 1), ("1~5", first, (193, 195), 7, 0), ("1~5", first, (193, 195), 7, 1), ("1~5", first, (193, 195), 8, 0),
+                     ("1~5", first, (193, 195), 8, 1), ("1~5", first, (193, 196), 7, 1), ("1~5", first, (193, 196), 8, 0), ("1~5", first, (193, 196), 8, 1),
+                     ("1~5", first, (193, 197), 8, 1), ("10~14", tenth, (193, 195), 7, 1), ("10~14", tenth, (193, 195), 8, 0), ("10~14", tenth, (193, 195), 8, 1),
+                     ("10~14", tenth, (193, 196), 8, 1) })
+            Multiple($"약수가 아닌 진짜 수: 1,000노트(90% 는 {layout}번째 묶음, 1% 는 {late.Item1}·{late.Item2}번째), 끝 {k}개와 요청 뒤를 일의 자리 +5 로 읽음" +
+                     (again > 0 ? ", 요청 전 마지막 값을 한 번 더 읽음" : ""), 1000, 0, null, 200, k, every: 0, weak: weakAt, ones: new[] { late.Item1, late.Item2 }, again: again);
+        Multiple("약수가 아닌 진짜 수: 1,000노트(90% 는 1~5번째 묶음, 1% 는 193·196번째), 오독 없음", 1000, 0, 0, 1000, every: 0, weak: first, ones: new[] { 193, 196 });
+        // 거절로 남는 판(합성): 곡 끝 1% 하나 뒤의 진짜 값이 한 가지 오독으로 600 의 격자에 올라, 600 과 견주게 되어 1,500 을 고르지 못하고 거절로 돌아간다
+        Multiple("견줄 수가 늘어 거절: 1,500노트(90% 없음, 1% 는 289번째 묶음, 처음 고른 수 300), 오독 없음", 1500, 0, null, 300, every: 0, ones: new[] { 289 });
+        // 합성 오답 둘: 진짜 수(1,500)가 견줄 후보(600 의 1·2·5·10배)에 없어, 끝의 십의 자리 오독(0·1·2 → 7·8·9)으로 3,000 을 고르던 판.
+        // 오독이 없는 같은 판은 300 에서 1,500 으로 바로잡는다(K 의 절반 750 을 검산하는 판).
+        foreach (var (late, k) in new[] { ((288, 294, 299), 6), ((288, 294, 298), 9) })
+        {
+            string at = $"1,500노트(90% 없음, 1% 는 {late.Item1}·{late.Item2}·{late.Item3}번째 묶음)";
+            int[] lateOnes = { late.Item1, late.Item2, late.Item3 };
+            Multiple($"절반이 후보에 없음: {at}, 끝 {k}개와 요청 뒤를 십의 자리 +7 로 읽음(0~2 만. 진짜 998,020)", 1500, 0, null, 600, k, every: 0, ones: lateOnes, delta: 7, pos: 10);
+            Multiple($"절반이 후보에 없음: {at}, 오독 없음", 1500, 0, 0, 1500, every: 0, ones: lateOnes);
+        }
+        // 합성 오답: 절반(1,500)의 통과 장수와 오독 화면을 뺀 3,000 의 통과 장수가 같아 3,000 을 고르던 판
+        foreach (var (late, k) in new[] { ((288, 294, 299), 4), ((288, 295, 298), 6) })
+            Multiple($"절반과 장수가 같음: 1,500노트(90% 없음, 1% 는 {late.Item1}·{late.Item2}·{late.Item3}번째 묶음), 끝 {k}개와 요청 뒤를 십의 자리 +7 로 읽음(0~2 만. 진짜 998,020)",
+                     1500, 0, null, 600, k, every: 0, ones: new[] { late.Item1, late.Item2, late.Item3 }, delta: 7, pos: 10);
+        // 거절로 남는 판(합성): 곡 끝 1% 뒤의 값 둘을 750노트로 보고 한 가지 오독으로 되돌리면 지금의 격자·순서·증가량 검사를 모두 통과하므로
+        // 1,500 으로 올리지 않고 거절로 돌아간다. 실제 750노트 판으로는 이 값들이 나올 수 없다
+        // (앞 290장의 화면 사이 증가만 해도 노트가 적어도 812개 필요하다. 지금 검사는 구간마다 필요한 최소 노트 수를 더해 보지 않는다)
+        Multiple("절반으로 되돌린 값도 통과해 거절: 1,500노트(90% 없음, 1% 는 292·294번째 묶음, 처음 고른 수 300), 오독 없음", 1500, 0, null, 300, every: 0, ones: new[] { 292, 294 });
 
         Console.WriteLine(bad == 0 ? "새 판 규칙 확인: 모두 맞음" : $"새 판 규칙 확인: 틀린 것 {bad}개");
         return bad;

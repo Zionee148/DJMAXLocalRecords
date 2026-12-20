@@ -95,6 +95,114 @@ def refine_notes(values, notes: int, scales=(1, 2, 5, 10), limit: int = 4000) ->
     return notes * min(k for k in kept if kept[k] >= 0.9 * best)
 
 
+def settle_notes(values, notes: int, limit: int = 4000, min_extra: int = 3) -> int:
+    """등록 판단에만 쓴다(.NET 의 ScoreRules.SettleNotes 와 같다). refine_notes 가 고른 수가 진짜의 1/2, 1/5, 1/10 인 채 남은 것을 바로잡는다.
+
+    1% 판정이 쌓인 수가 2·5·10 으로 나뉘는 동안에는 작은 수로도 모든 값이 맞아, 정확도가 높은 판에서 곡 끝에야 1% 가 나오면
+    작은 수에 머물고 그 뒤의 값과 최종 점수가 거절된다. 그래서 배수 K 로는 순서·증가량 검사까지 통과하는데
+    (통과하는 값이 notes 로 통과하는 값보다 적지 않을 때만) 견줄 수의 격자에는 없는 서로 다른 값을 근거로 센다.
+    견줄 수는 notes 와, notes 의 2·5·10배 가운데 K 의 배수가 아닌 수다. 통과하는 값이 notes 보다 적은 수는 견주지 않는다. K 의 약수는
+    그 밖에는 모두 견주고, 약수가 아닌 수는 K 만큼 통과할 때만 견준다. 이때 한 가지 오독이 그 수의 격자 밖 값을 둘 이상 설명하면 그 값이 나온
+    화면은 K 의 통과 장수에서 빼고 견준다(shift_frames. 곡 끝 오독이 K 의 장수만 부풀리는 것을 막는다). K 의 절반이 견줄 후보(notes 의 1·2·5·10배)에
+    없으면(K 가 짝수 notes 의 5배일 때) 절반으로 통과하는 장수가 같은 식으로 뺀 K 의 통과 장수보다 많을 때 K 를 고르지 않는다
+    (곡 끝의 같은 폭 오독으로 큰 배수를 고르는 것을 막는다). 그렇지 않아도 끝 오독을 한 가지로 되돌려 K 로 통과한 화면이 모두 절반의 검사를 통과하면 K 를 고르지 않는다
+    (shift_reverts. 두 장수가 같을 때도 막는다). 견줄 수마다 한 가지 오독(one_shift)이 둘 이상 설명하는 값은 빼고 세며, 그 가운데 가장 적은 수가 min_extra 개
+    이상이어야 K 를 고른다(여럿이면 근거가 가장 많은 것, 같으면 작은 것). 한 자리를 되풀이해 잘못 읽으면 다른 후보의 격자에 맞는 값이
+    곡 끝에 이어질 수 있다. 최종 점수는 보지 않는다.
+    """
+    values = list(values)
+    kept = int(verify_sequence(values, notes).sum())
+    passed = {notes * j: verify_sequence(values, notes * j) for j in (2, 5, 10) if notes * j <= limit}
+    pick, most = 1, 0
+    for k in (2, 5, 10):
+        big = notes * k
+        if big not in passed:
+            continue
+        keep = passed[big]
+        big_kept = int(keep.sum())
+        if big_kept < kept:
+            continue
+        half = big // 2
+        if big % 2 == 0 and half != notes and half not in passed:
+            shown, frames = shift_frames(values, keep, half)
+            if int(verify_sequence(values, half).sum()) > big_kept - (frames if shown >= 2 else 0):
+                continue
+            if shift_reverts(values, keep, half):
+                continue
+        compare = [notes]
+        for other, other_keep in passed.items():
+            if other == big or not other % big:
+                continue
+            other_kept = int(other_keep.sum())
+            if other_kept < kept:
+                continue
+            if big % other == 0:
+                compare.append(other)
+                continue
+            shown, frames = shift_frames(values, keep, other)
+            if other_kept >= big_kept - (frames if shown >= 2 else 0):
+                compare.append(other)
+        count = None
+        for other in compare:
+            extra = {values[i] for i in np.flatnonzero(keep) if not on_lattice(values[i], other)}
+            misread = one_shift(extra, other)
+            c = len(extra) - (misread if misread >= 2 else 0)
+            count = c if count is None else min(count, c)
+        if count >= min_extra and count > most:
+            most, pick = count, k
+    return notes * pick
+
+
+def one_shift(values, notes: int) -> int:
+    """values 가운데 한 가지 오독(같은 자리 p 를 같은 폭 d 만큼, 그 자리 안에서 되돌림)으로 notes 의 격자에 오르는 값이 가장 많을 때의 수(.NET 의 OneShift).
+    한 숫자를 다른 한 숫자로 읽는 것(0 → 5)도, 숫자마다 같은 만큼 높게 읽는 것(5 → 8 과 0 → 3)도 여기에 든다."""
+    values = list(values)
+    best = 0
+    for p in (1, 10, 100, 1000, 10000, 100000):
+        for d in range(-9, 10):
+            if d:
+                best = max(best, sum(0 <= x // p % 10 + d <= 9 and on_lattice(x + d * p, notes) for x in values))
+    return best
+
+
+def shift_frames(values, keep, other: int) -> tuple[int, int]:
+    """settle_notes 가 약수가 아닌 수 other 를 견줄지 정할 때 쓴다(.NET 의 ShiftFrames). keep 이 통과시킨 값 가운데 other 의 격자에 없는
+    서로 다른 값을 한 가지 오독(one_shift 와 같은 자리·같은 폭)이 가장 많이 설명할 때의 (값 수, 그 값이 나온 화면 수. 되풀이한 화면도 센다).
+    값 수가 같은 오독이 여럿이면 화면이 가장 많은 것을 쓴다."""
+    good = [values[i] for i in np.flatnonzero(keep)]
+    extra = {x for x in good if not on_lattice(x, other)}
+    best = (0, 0)
+    for p in (1, 10, 100, 1000, 10000, 100000):
+        for d in range(-9, 10):
+            if d:
+                hit = {x for x in extra if 0 <= x // p % 10 + d <= 9 and on_lattice(x + d * p, other)}
+                if hit:
+                    best = max(best, (len(hit), sum(x in hit for x in good)))
+    return best
+
+
+def shift_reverts(values, keep, other: int) -> bool:
+    """settle_notes 가 K 의 절반 other 가 견줄 후보에 없을 때 쓴다(.NET 의 ShiftReverts). keep 이 통과시킨 값 가운데 other 의 격자에 없는
+    서로 다른 값(둘 이상)을 모두 한 가지 오독(one_shift 와 같은 자리·같은 폭)으로 되돌릴 수 있고, 되돌린 값으로 keep 의 화면이 모두
+    other 의 검사(엄격한 쪽)를 통과하는 폭이 하나라도 있는가. 되돌린 값은 검산에만 쓴다."""
+    idx = [int(i) for i in np.flatnonzero(keep)]
+    extra = {values[i] for i in idx if not on_lattice(values[i], other)}
+    if len(extra) < 2:
+        return False
+    for p in (1, 10, 100, 1000, 10000, 100000):
+        for d in range(-9, 10):
+            if not d or not all(0 <= x // p % 10 + d <= 9 and on_lattice(x + d * p, other) for x in extra):
+                continue
+            fixed = list(values)
+            for i in idx:
+                if values[i] in extra:
+                    fixed[i] += d * p
+            ok = verify_sequence(fixed, other)
+            if all(ok[i] for i in idx):
+                return True
+    return False
+
+
 def lnds(values) -> list[int]:
     """가장 긴 '줄지 않는' 부분열의 위치."""
     tails: list[int] = []

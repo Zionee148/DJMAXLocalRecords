@@ -24,7 +24,7 @@ import numpy as np
 
 from .build_dataset import VALIDATION
 from .score_frames import READ_CONF
-from .score_rules import fit_notes, lattice_m, refine_notes, verify_sequence
+from .score_rules import fit_notes, lattice_m, refine_notes, settle_notes, verify_sequence
 from . import inputs
 from .selftrain import ROOT
 
@@ -71,7 +71,7 @@ def play_evidence(at, values, clear, locked, pressed_at: float):
     out = {"PlayReads": int(sum(v > 0 for v in read)), "NoteCount": 0, "PlayValuesVerified": 0, "Agree": 0.0, "LastPlayValue": None, "LastPlayAt": None}
     if fit is None:
         return out
-    notes = refine_notes(read, fit.notes)
+    notes = settle_notes(read, refine_notes(read, fit.notes))     # 등록 판단의 근거라서 한 번 더 가린다 (score_rules 의 설명)
     keep = verify_sequence(read, notes, tolerant=True)     # 증가폭이 점수 규칙을 벗어난 곳이 드물게 하나 있어도 나머지 값을 버리지 않는다 (score_rules 의 설명)
     good = np.flatnonzero(keep)
     out.update({"NoteCount": notes, "PlayValuesVerified": len({read[i] for i in good}), "Agree": float(keep.sum() / max(1, out["PlayReads"]))})

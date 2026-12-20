@@ -207,7 +207,7 @@ public sealed class ScoreModule : IDisposable
     {
         if (_session is not { } s || s.Id != sessionId || _request is not null || !_usedRequests.Add(requestId)) { IgnoredCalls++; return; }
         double pressed = Seconds(pressedAt);
-        var judge = new RegistrationJudge(pressed, s.Play.Evidence(), _options.Judge with { Deadline = Seconds(deadline) - pressed });
+        var judge = new RegistrationJudge(pressed, s.Play.Evidence(settle: true), _options.Judge with { Deadline = Seconds(deadline) - pressed });
         _request = new Request { Id = requestId, SessionId = sessionId, PressedAt = pressed, Deadline = Seconds(deadline), Owner = s, Judge = judge, LastAt = pressed };
         // 기다려도 답이 달라지지 않는 요청은 화면을 기다리지 않고 바로 답한다(판단 규칙은 그대로다. 기한에 내던 답을 앞당겨 낼 뿐이다):
         //   - 자리가 고정되기 전에 온 요청은 점수를 내지 않는다(LocationUncertain). 요청 중에 고정돼도 플레이 중 근거가 없다.
